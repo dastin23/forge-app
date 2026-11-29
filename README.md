@@ -1,42 +1,56 @@
-# forge-app
+# FORGE
 
-This template should help get you started developing with Vue 3 in Vite.
+FORGE — Built Through Progress. Gym Management & Fitness Performance Platform.
 
-## Recommended IDE Setup
+Monorepo berisi frontend Vue.js dan backend Express.js.
 
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+## Struktur
 
-## Recommended Browser Setup
+```
+forge-app/
+├── apps/
+│   ├── web/        # Frontend Vue 3 + Vite (@forge/web)
+│   └── api/        # Backend Express.js (@forge/api)
+├── packages/
+│   └── shared/     # Tipe & konstanta bersama (@forge/shared)
+├── docker-compose.yml
+└── package.json    # root workspace (npm workspaces)
+```
 
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
+## Prasyarat
 
-## Type Support for `.vue` Imports in TS
+- Node.js `^22.18.0 || >=24.12.0`
+- npm (workspaces)
 
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) to make the TypeScript language service aware of `.vue` types.
-
-## Customize configuration
-
-See [Vite Configuration Reference](https://vite.dev/config/).
-
-## Project Setup
+## Setup
 
 ```sh
 npm install
 ```
 
-### Compile and Hot-Reload for Development
+## Menjalankan
 
 ```sh
-npm run dev
+# Frontend (http://localhost:5173)
+npm run dev:web
+
+# Backend (http://localhost:3000, health: /api/health)
+npm run dev:api
 ```
 
-### Type-Check, Compile and Minify for Production
+## Type-check & build
 
 ```sh
+npm run type-check
 npm run build
+```
+
+## Environment
+
+Salin `apps/api/.env.example` menjadi `apps/api/.env` lalu sesuaikan nilainya.
+
+## Infrastruktur lokal (opsional)
+
+```sh
+docker compose up -d   # PostgreSQL + Redis
 ```
