@@ -47,7 +47,21 @@ npm run build
 
 ## Environment
 
-Salin `apps/api/.env.example` menjadi `apps/api/.env` lalu sesuaikan nilainya.
+```sh
+# Backend
+cp apps/api/.env.example apps/api/.env
+
+# Frontend
+cp apps/web/.env.example apps/web/.env
+```
+
+Frontend memakai Vite proxy: request ke `/api` diteruskan ke `http://localhost:3000` saat development.
+
+## Stack
+
+- Frontend: Vue 3, Vue Router, Pinia, Axios, Tailwind CSS v4, Vite
+- Backend: Express.js, TypeScript (tsx)
+- Shared: `@forge/shared`
 
 ## Infrastruktur lokal (opsional)
 
