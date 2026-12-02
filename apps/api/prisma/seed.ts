@@ -1,28 +1,41 @@
+import bcrypt from 'bcryptjs'
 import { PrismaClient, Role, UserStatus, PlanStatus, DurationUnit, ExerciseStatus, ExerciseType, ExerciseDifficulty } from '@prisma/client'
 
 const prisma = new PrismaClient()
 
 async function main() {
-  // Dev-only default owner. Password hash is a placeholder until Auth (Stage 2) implements bcrypt.
-  // Do NOT use this account for real authentication yet.
+  // Dev-only default owner. Credentials are documented in README and must not be used in production.
   const ownerEmail = 'owner@forge.local'
-  const passwordHash = 'PENDING_AUTH_STAGE_2'
+  const devPassword = 'password123'
+  const existingOwner = await prisma.user.findUnique({ where: { email: ownerEmail } })
 
-  await prisma.user.upsert({
-    where: { email: ownerEmail },
-    update: {
-      name: 'FORGE Owner',
-      role: Role.OWNER,
-      status: UserStatus.ACTIVE,
-    },
-    create: {
-      email: ownerEmail,
-      passwordHash,
-      name: 'FORGE Owner',
-      role: Role.OWNER,
-      status: UserStatus.ACTIVE,
-    },
-  })
+  if (!existingOwner) {
+    await prisma.user.create({
+      data: {
+        email: ownerEmail,
+        passwordHash: await bcrypt.hash(devPassword, 10),
+        name: 'FORGE Owner',
+        role: Role.OWNER,
+        status: UserStatus.ACTIVE,
+      },
+    })
+  } else {
+    const passwordHash = existingOwner.passwordHash.startsWith('PENDING')
+      ? await bcrypt.hash(devPassword, 10)
+      : undefined
+
+    await prisma.user.update({
+      where: { id: existingOwner.id },
+      data: {
+        name: 'FORGE Owner',
+        role: Role.OWNER,
+        status: UserStatus.ACTIVE,
+        ...(passwordHash ? { passwordHash } : {}),
+      },
+    })
+  }
+
+  console.log(`Seed owner ready: ${ownerEmail}`)
 
   const plans = [
     {

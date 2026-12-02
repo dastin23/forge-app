@@ -113,6 +113,7 @@ model User {
   id           String     @id @default(cuid())
   email        String     @unique
   passwordHash String
+  tokenVersion Int        @default(0)
   name         String
   role         Role
   status       UserStatus @default(ACTIVE)
@@ -129,9 +130,24 @@ model User {
   trainerAssignments ProgramAssignment[]  @relation("AssignmentTrainer")
   recordedPayments   Payment[]            @relation("PaymentRecorder")
   auditLogs          AuditLog[]           @relation("AuditActor")
+  passwordResetTokens PasswordResetToken[]
 
   @@index([role])
   @@index([status])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model Member {

@@ -13,6 +13,7 @@
   "dependencies": {
     "@forge/shared": "*",
     "axios": "^1.21.1",
+    "lucide-vue-next": "^1.0.0",
     "pinia": "^4.1.0",
     "vue": "^3.5.42",
     "vue-router": "^5.5.3"
