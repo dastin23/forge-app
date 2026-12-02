@@ -198,6 +198,28 @@ Catatan:
 - Member memiliki akses baca-saja dan hanya melihat assignment miliknya; filter pencarian tetap dibatasi oleh scope backend.
 
 
+## Workout Sessions & Logging
+
+| Endpoint | Akses | Keterangan |
+|---|---|---|
+| `GET /api/sessions` | Semua terautentikasi | Riwayat sesi; Owner/Admin semua, Trainer sesuai member/trainer-nya, Member hanya miliknya |
+| `POST /api/sessions` | Semua terautentikasi | Mulai sesi dari assignment aktif + hari snapshot; Member otomatis memakai profil sendiri |
+| `GET /api/sessions/:id` | Semua terautentikasi | Detail sesi, set logs, ringkasan, dan performa sebelumnya |
+| `PATCH /api/sessions/:id` | Semua terautentikasi | Update catatan, selesaikan (`completed`) atau batalkan (`abandoned`) |
+| `PATCH /api/sessions/:id/exercises/:exerciseLogId` | Semua terautentikasi | Update catatan exercise atau substitusi exercise |
+| `PUT /api/sessions/:id/exercises/:exerciseLogId/sets/:setNumber` | Semua terautentikasi | Upsert set (weight, reps, RPE, completed, notes) untuk autosave |
+
+Kebijakan sesi & logging:
+- Sesi dimulai dari assignment aktif dan snapshot versi program; target set/reps/beban disalin ke log sesi sehingga perubahan template tidak mengubah riwayat.
+- Satu member hanya boleh memiliki satu sesi `in_progress`; permintaan kedua ditolak `409`.
+- Member hanya dapat mencatat sesi miliknya. Trainer hanya untuk member yang ditugaskan kepadanya.
+- Setelah sesi selesai/dibatalkan, set log tidak dapat diubah lagi; data tetap tersimpan sebagai riwayat.
+- `previous` performance diambil dari sesi `completed` terakhir untuk exercise yang sama.
+- Volume sesi dihitung dari set `completed` (`weight × reps`) dan dirinci per muscle group.
+- Autosave frontend memakai debounce + cache `localStorage` sementara; sinkronisasi offline penuh belum termasuk MVP.
+- Mulai, selesai, dan substitusi exercise dicatat ke `AuditLog`.
+
+
 ## Menjalankan
 
 ```sh
@@ -217,6 +239,8 @@ Halaman yang tersedia saat ini:
 - `/exercises` — exercise library (semua peran; tulis hanya Owner/Admin/Trainer)
 - `/programs`, `/programs/:id` — program builder & publikasi versi (Owner/Admin/Trainer)
 - `/assignments` — assignment program; Member melihat sebagai “Program Saya” (read-only)
+- `/workout` — riwayat & mulai sesi latihan (Member melihat sebagai “Latihan Saya”)
+- `/workout/:id` — sesi latihan mobile-first: set logging, rest timer, autosave, ringkasan
 - `/users` — user management (Owner/Admin)
 - `/forbidden` — 403
 

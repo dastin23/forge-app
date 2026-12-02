@@ -9,6 +9,7 @@ import paymentsRouter from '../modules/payments/payments.routes'
 import exercisesRouter from '../modules/exercises/exercises.routes'
 import programsRouter from '../modules/programs/programs.routes'
 import assignmentsRouter from '../modules/programs/assignments.routes'
+import sessionsRouter from '../modules/sessions/sessions.routes'
 
 const router = Router()
 
@@ -46,6 +47,7 @@ router.use('/payments', paymentsRouter)
 router.use('/exercises', exercisesRouter)
 router.use('/programs', programsRouter)
 router.use('/assignments', assignmentsRouter)
+router.use('/sessions', sessionsRouter)
 
 export default router
 

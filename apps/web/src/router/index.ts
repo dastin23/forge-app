@@ -68,6 +68,16 @@ const router = createRouter({
           component: () => import('@/views/AssignmentsView.vue'),
         },
         {
+          path: 'workout',
+          name: 'workout',
+          component: () => import('@/views/WorkoutView.vue'),
+        },
+        {
+          path: 'workout/:id',
+          name: 'workout-session',
+          component: () => import('@/views/WorkoutSessionView.vue'),
+        },
+        {
           path: 'users',
           name: 'users',
           component: () => import('@/views/UsersView.vue'),

@@ -112,3 +112,12 @@ export const AssignmentStatus = {
 } as const
 
 export type AssignmentStatus = (typeof AssignmentStatus)[keyof typeof AssignmentStatus]
+
+export const WorkoutSessionStatus = {
+  InProgress: 'in_progress',
+  Completed: 'completed',
+  Abandoned: 'abandoned',
+} as const
+
+export type WorkoutSessionStatus =
+  (typeof WorkoutSessionStatus)[keyof typeof WorkoutSessionStatus]

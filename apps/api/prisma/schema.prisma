@@ -389,6 +389,8 @@ model WorkoutSession {
   memberId     String
   assignmentId String?
   programDayId String?
+  dayOrder     Int?
+  dayName      String?
   startedAt    DateTime
   endedAt      DateTime?
   status       WorkoutSessionStatus @default(IN_PROGRESS)
@@ -414,7 +416,16 @@ model WorkoutExerciseLog {
   sessionId  String
   exerciseId String
   order      Int
+  exerciseName String?
   notes      String?
+  targetSets    Int?
+  targetRepsMin Int?
+  targetRepsMax Int?
+  targetWeight  Decimal? @db.Decimal(10, 2)
+  targetRpe     Decimal? @db.Decimal(3, 1)
+  restSeconds   Int?
+  substitutedFromExerciseId String?
+  substitutedFromName       String?
 
   session  WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   exercise Exercise       @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
