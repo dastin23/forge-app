@@ -1,12 +1,79 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { Role } from '@forge/shared'
+import { pinia } from '@/stores'
+import { useAuthStore } from '@/stores/auth'
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    requiresAuth?: boolean
+    guestOnly?: boolean
+    roles?: Role[]
+  }
+}
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     {
       path: '/',
-      name: 'home',
-      component: () => import('@/views/HomeView.vue'),
+      component: () => import('@/components/layout/AppLayout.vue'),
+      meta: { requiresAuth: true },
+      children: [
+        {
+          path: '',
+          name: 'dashboard',
+          component: () => import('@/views/DashboardView.vue'),
+        },
+        {
+          path: 'members',
+          name: 'members',
+          component: () => import('@/views/MembersView.vue'),
+        },
+        {
+          path: 'members/:id',
+          name: 'member-detail',
+          component: () => import('@/views/MemberDetailView.vue'),
+        },
+        {
+          path: 'membership',
+          name: 'membership',
+          component: () => import('@/views/MembershipView.vue'),
+        },
+        {
+          path: 'payments',
+          name: 'payments',
+          component: () => import('@/views/PaymentsView.vue'),
+          meta: { roles: [Role.Owner, Role.Admin, Role.Member] },
+        },
+        {
+          path: 'users',
+          name: 'users',
+          component: () => import('@/views/UsersView.vue'),
+          meta: { roles: [Role.Owner, Role.Admin] },
+        },
+      ],
+    },
+    {
+      path: '/login',
+      name: 'login',
+      component: () => import('@/views/LoginView.vue'),
+      meta: { guestOnly: true },
+    },
+    {
+      path: '/forgot-password',
+      name: 'forgot-password',
+      component: () => import('@/views/ForgotPasswordView.vue'),
+      meta: { guestOnly: true },
+    },
+    {
+      path: '/reset-password',
+      name: 'reset-password',
+      component: () => import('@/views/ResetPasswordView.vue'),
+    },
+    {
+      path: '/forbidden',
+      name: 'forbidden',
+      component: () => import('@/views/ForbiddenView.vue'),
     },
     {
       path: '/:pathMatch(.*)*',
@@ -14,6 +81,27 @@ const router = createRouter({
       component: () => import('@/views/NotFoundView.vue'),
     },
   ],
+})
+
+router.beforeEach(async (to) => {
+  const auth = useAuthStore(pinia)
+
+  if (auth.token && !auth.user) {
+    await auth.fetchMe()
+  }
+
+  if (to.meta.requiresAuth && !auth.isAuthenticated) {
+    const query = to.fullPath !== '/' ? { redirect: to.fullPath } : undefined
+    return { name: 'login', query }
+  }
+
+  if (to.meta.guestOnly && auth.isAuthenticated) {
+    return { name: 'dashboard' }
+  }
+
+  if (to.meta.roles && auth.user && !to.meta.roles.includes(auth.user.role)) {
+    return { name: 'forbidden' }
+  }
 })
 
 export default router

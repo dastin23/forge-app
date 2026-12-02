@@ -49,6 +49,9 @@ npm run prisma:generate -w @forge/api
 # Terapkan migrasi (butuh DB aktif)
 npm run prisma:migrate -w @forge/api
 
+# Atau terapkan migrasi yang sudah ada tanpa membuat migrasi baru
+npm run prisma:deploy -w @forge/api
+
 # Seed data dev minimal (idempotent)
 npm run prisma:seed -w @forge/api
 
@@ -56,17 +59,103 @@ npm run prisma:seed -w @forge/api
 npm run prisma:studio -w @forge/api
 ```
 
-> Catatan: seed membuat akun dev `owner@forge.local` dengan `passwordHash` placeholder. Auth/login nyata diimplementasikan pada Fase 1 Tahap 2.
+> Seed membuat akun development **owner@forge.local / password123**. Kredensial ini hanya untuk lokal dan wajib diganti di luar development.
+
+## Authentication
+
+Backend memakai JWT Bearer token dengan otorisasi role di backend.
+
+| Endpoint | Akses | Keterangan |
+|---|---|---|
+| `POST /api/auth/login` | Publik | Login email + password |
+| `POST /api/auth/logout` | Publik | Logout (token bersifat stateless) |
+| `GET /api/auth/me` | Terautentikasi | Profil pengguna saat ini |
+| `POST /api/auth/password-reset/request` | Publik | Membuat permintaan reset password |
+| `POST /api/auth/password-reset/confirm` | Publik | Reset password dengan token |
+
+Di development, respons permintaan reset menyertakan token agar alur bisa diuji tanpa email. Di production token harus dikirim via email.
+
+Catatan keamanan:
+- Logout mencabut seluruh token aktif pengguna (increment `tokenVersion`).
+- Reset password juga mencabut sesi lama.
+- `JWT_SECRET` wajib diganti dengan nilai kuat di production.
+- Endpoint login dan reset password dibatasi rate limit.
+
+## Member Management
+
+Otorisasi diterapkan di backend, bukan hanya menyembunyikan menu. Owner/Admin melihat semua member, Trainer hanya member yang ditugaskan, dan Member hanya profil miliknya sendiri.
+
+| Endpoint | Akses | Keterangan |
+|---|---|---|
+| `GET /api/members` | Owner/Admin/Trainer/Member | List + search/filter, ter-scope per peran |
+| `POST /api/members` | Owner/Admin | Buat member (kode otomatis `MBR-00001`) |
+| `GET /api/members/:id` | Owner/Admin/Trainer/Member | Detail member, ter-scope |
+| `PATCH /api/members/:id` | Owner/Admin | Update profil |
+| `PATCH /api/members/:id/status` | Owner/Admin | Ubah status member |
+| `PATCH /api/members/:id/trainer` | Owner/Admin | Assign/unassign trainer |
+| `GET /api/members/trainers` | Owner/Admin | Opsi trainer aktif |
+| `GET /api/members/linkable-users` | Owner/Admin | Akun member yang belum terhubung |
+| `GET /api/members/export` | Owner/Admin/Trainer | Export CSV, ter-scope |
+
+Catatan:
+- Profil member terpisah dari akun login pengguna. Relasi akun bersifat opsional.
+- Status member (`active`, `inactive`, `suspended`, `archived`) terpisah dari status membership.
+- Arsip tidak menghapus data: status diubah menjadi `archived` dan riwayat tetap utuh.
+
+## Membership
+
+| Endpoint | Akses | Keterangan |
+|---|---|---|
+| `GET /api/membership/plans` | Semua terautentikasi | List paket |
+| `POST /api/membership/plans` | Owner/Admin | Buat paket |
+| `PATCH /api/membership/plans/:id` | Owner/Admin | Update/nonaktifkan paket |
+| `GET /api/membership` | Semua terautentikasi | List membership, ter-scope per peran |
+| `POST /api/membership` | Owner/Admin | Buat membership baru (status `pending`) |
+| `GET /api/membership/:id` | Semua terautentikasi | Detail membership, ter-scope |
+| `POST /api/membership/:id/renew` | Owner/Admin | Perpanjang sebagai record baru |
+| `PATCH /api/membership/:id/cancel` | Owner/Admin | Batalkan dengan alasan |
+
+Kebijakan siklus hidup:
+- Membership baru selalu `pending` sampai ada pembayaran lunas.
+- Perpanjangan membuat record membership baru; record lama tidak ditimpa.
+- Tanggal selesai bersifat inklusif (hari terakhir dihitung penuh).
+- Status `expired` disinkronkan saat list/detail dibaca berdasarkan tanggal.
+- Pembatalan menyimpan `cancelledAt` dan alasan, bukan menghapus record.
+
+## Payments
+
+| Endpoint | Akses | Keterangan |
+|---|---|---|
+| `GET /api/payments` | Owner/Admin/Member | Owner/Admin semua, Member hanya miliknya; Trainer 403 |
+| `POST /api/payments` | Owner/Admin | Catat pembayaran |
+| `GET /api/payments/:id` | Owner/Admin/Member | Detail, ter-scope |
+| `PATCH /api/payments/:id/status` | Owner/Admin | Ubah status/refund |
+
+Kebijakan pembayaran:
+- Nomor invoice berformat `INV-YYYYMMDD-XXXX`.
+- Pembayaran berstatus `paid` mengaktifkan membership `pending` secara otomatis.
+- Refund dan perubahan status dicatat ke `AuditLog`; data pembayaran tidak dihapus.
+- Semua operasi tulis member, membership, dan payment meninggalkan jejak audit.
+
 
 ## Menjalankan
 
 ```sh
-# Frontend (http://localhost:5173)
+# Frontend (http://localhost:5173, login: /login)
 npm run dev:web
 
 # Backend (http://localhost:3000, health: /api/health, db: /api/health/db)
 npm run dev:api
 ```
+
+Halaman yang tersedia saat ini:
+- `/login`, `/forgot-password`, `/reset-password`
+- `/` — dashboard (butuh login)
+- `/members`, `/members/:id` — member management (ter-scope per peran)
+- `/membership` — membership & paket
+- `/payments` — pembayaran (Trainer tidak memiliki akses)
+- `/users` — user management (Owner/Admin)
+- `/forbidden` — 403
 
 ## Type-check & build
 

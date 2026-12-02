@@ -1,6 +1,11 @@
 import { Router } from 'express'
 import type { ApiResponse } from '@forge/shared'
 import { prisma } from '../lib/prisma'
+import authRouter from '../modules/auth/auth.routes'
+import usersRouter from '../modules/users/users.routes'
+import membersRouter from '../modules/members/members.routes'
+import membershipRouter from '../modules/membership/membership.routes'
+import paymentsRouter from '../modules/payments/payments.routes'
 
 const router = Router()
 
@@ -29,6 +34,12 @@ router.get('/health/db', async (_req, res) => {
     res.status(503).json(body)
   }
 })
+
+router.use('/auth', authRouter)
+router.use('/users', usersRouter)
+router.use('/members', membersRouter)
+router.use('/membership', membershipRouter)
+router.use('/payments', paymentsRouter)
 
 export default router
 
