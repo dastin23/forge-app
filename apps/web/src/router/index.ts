@@ -46,6 +46,28 @@ const router = createRouter({
           meta: { roles: [Role.Owner, Role.Admin, Role.Member] },
         },
         {
+          path: 'exercises',
+          name: 'exercises',
+          component: () => import('@/views/ExercisesView.vue'),
+        },
+        {
+          path: 'programs',
+          name: 'programs',
+          component: () => import('@/views/ProgramsView.vue'),
+          meta: { roles: [Role.Owner, Role.Admin, Role.Trainer] },
+        },
+        {
+          path: 'programs/:id',
+          name: 'program-detail',
+          component: () => import('@/views/ProgramDetailView.vue'),
+          meta: { roles: [Role.Owner, Role.Admin, Role.Trainer] },
+        },
+        {
+          path: 'assignments',
+          name: 'assignments',
+          component: () => import('@/views/AssignmentsView.vue'),
+        },
+        {
           path: 'users',
           name: 'users',
           component: () => import('@/views/UsersView.vue'),

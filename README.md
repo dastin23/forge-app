@@ -137,6 +137,66 @@ Kebijakan pembayaran:
 - Refund dan perubahan status dicatat ke `AuditLog`; data pembayaran tidak dihapus.
 - Semua operasi tulis member, membership, dan payment meninggalkan jejak audit.
 
+## Exercise Library
+
+| Endpoint | Akses | Keterangan |
+|---|---|---|
+| `GET /api/exercises` | Semua terautentikasi | List + search/filter muscle group, equipment, status |
+| `POST /api/exercises` | Owner/Admin/Trainer | Buat exercise |
+| `GET /api/exercises/:id` | Semua terautentikasi | Detail exercise |
+| `PATCH /api/exercises/:id` | Owner/Admin/Trainer | Update exercise |
+| `PATCH /api/exercises/:id/status` | Owner/Admin/Trainer | Aktif/nonaktifkan |
+| `POST /api/exercises/:id/duplicate` | Owner/Admin/Trainer | Duplikasi sebagai exercise nonaktif |
+
+Catatan:
+- Muscle group dan equipment mengikuti daftar standar PRD.
+- Exercise yang sudah dipakai program tidak dihapus; gunakan status `inactive`.
+- Duplikasi memudahkan pembuatan variasi tanpa mengubah exercise sumber.
+
+## Workout Programs
+
+Program dibangun dari hari latihan dan exercise, lalu dibekukan menjadi versi snapshot.
+
+| Endpoint | Akses | Keterangan |
+|---|---|---|
+| `GET /api/programs` | Owner/Admin/Trainer | List + search/filter status/tujuan |
+| `POST /api/programs` | Owner/Admin/Trainer | Buat program (status `draft`) |
+| `GET /api/programs/:id` | Owner/Admin/Trainer | Detail builder + riwayat versi |
+| `PATCH /api/programs/:id` | Owner/Admin/Trainer | Update metadata/status |
+| `POST /api/programs/:id/duplicate` | Owner/Admin/Trainer | Duplikasi program sebagai draft |
+| `POST /api/programs/:id/versions` | Owner/Admin/Trainer | Publikasikan snapshot versi baru |
+| `GET /api/programs/:id/versions/:versionId` | Owner/Admin/Trainer | Detail snapshot versi |
+| `POST /api/programs/:id/days` | Owner/Admin/Trainer | Tambah hari latihan |
+| `PATCH /api/programs/:id/days/:dayId` | Owner/Admin/Trainer | Update hari latihan |
+| `DELETE /api/programs/:id/days/:dayId` | Owner/Admin/Trainer | Hapus hari latihan |
+| `POST /api/programs/:id/days/reorder` | Owner/Admin/Trainer | Ubah urutan hari |
+| `POST /api/programs/:id/days/:dayId/exercises` | Owner/Admin/Trainer | Tambah exercise ke hari |
+| `PATCH /api/programs/:id/days/:dayId/exercises/:exerciseRowId` | Owner/Admin/Trainer | Update target set/reps/beban |
+| `DELETE /api/programs/:id/days/:dayId/exercises/:exerciseRowId` | Owner/Admin/Trainer | Hapus exercise dari hari |
+| `POST /api/programs/:id/days/:dayId/exercises/reorder` | Owner/Admin/Trainer | Ubah urutan exercise |
+
+Kebijakan versi & snapshot:
+- Publikasi membutuhkan minimal satu exercise dan otomatis mengubah program `draft` menjadi `active`.
+- Snapshot menyimpan salinan JSON hari + exercise beserta targetnya.
+- Assignment **selalu** mengacu ke `programVersionId`; mengubah template tidak mengubah riwayat assignment.
+- Program `archived` bersifat read-only: tidak dapat diubah atau dipublikasikan ulang.
+- Semua perubahan builder dan publikasi dicatat ke `AuditLog`.
+
+## Program Assignments
+
+| Endpoint | Akses | Keterangan |
+|---|---|---|
+| `GET /api/assignments` | Semua terautentikasi | Owner/Admin semua; Trainer sesuai member/trainer-nya; Member hanya miliknya |
+| `POST /api/assignments` | Owner/Admin/Trainer | Tugaskan versi program ke member |
+| `GET /api/assignments/:id` | Semua terautentikasi | Detail assignment + snapshot, ter-scope |
+| `PATCH /api/assignments/:id` | Owner/Admin/Trainer | Update status (active/completed/cancelled), tanggal selesai, catatan |
+
+Catatan:
+- Assignment baru memakai versi terbaru jika `programVersionId` tidak diisi.
+- Membuat assignment aktif baru otomatis membatalkan assignment aktif sebelumnya untuk member tersebut; record lama tetap tersimpan dan diaudit.
+- Trainer hanya dapat memberi program kepada member yang ditugaskan kepadanya.
+- Member memiliki akses baca-saja dan hanya melihat assignment miliknya; filter pencarian tetap dibatasi oleh scope backend.
+
 
 ## Menjalankan
 
@@ -154,6 +214,9 @@ Halaman yang tersedia saat ini:
 - `/members`, `/members/:id` — member management (ter-scope per peran)
 - `/membership` — membership & paket
 - `/payments` — pembayaran (Trainer tidak memiliki akses)
+- `/exercises` — exercise library (semua peran; tulis hanya Owner/Admin/Trainer)
+- `/programs`, `/programs/:id` — program builder & publikasi versi (Owner/Admin/Trainer)
+- `/assignments` — assignment program; Member melihat sebagai “Program Saya” (read-only)
 - `/users` — user management (Owner/Admin)
 - `/forbidden` — 403
 
