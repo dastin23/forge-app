@@ -4,9 +4,11 @@ import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import {
   BarChart3,
   CalendarCheck,
+  ClipboardList,
   CreditCard,
   Dumbbell,
   LayoutDashboard,
+  ListChecks,
   LogOut,
   Menu,
   Settings,
@@ -42,6 +44,15 @@ const navItems = computed<NavItem[]>(() => {
   if (auth.role === Role.Owner || auth.role === Role.Admin || auth.role === Role.Member) {
     items.push({ label: 'Payments', to: { name: 'payments' }, icon: Wallet })
   }
+  items.push({ label: 'Exercises', to: { name: 'exercises' }, icon: Dumbbell })
+  if (auth.role === Role.Owner || auth.role === Role.Admin || auth.role === Role.Trainer) {
+    items.push({ label: 'Programs', to: { name: 'programs' }, icon: ClipboardList })
+  }
+  items.push({
+    label: auth.role === Role.Member ? 'Program Saya' : 'Assignments',
+    to: { name: 'assignments' },
+    icon: ListChecks,
+  })
   if (auth.role === Role.Owner || auth.role === Role.Admin) {
     items.push({ label: 'Users', to: { name: 'users' }, icon: Users })
   }
@@ -49,7 +60,6 @@ const navItems = computed<NavItem[]>(() => {
 })
 
 const upcomingItems: Array<{ label: string; icon: Component }> = [
-  { label: 'Training', icon: Dumbbell },
   { label: 'Attendance', icon: CalendarCheck },
   { label: 'Analytics', icon: BarChart3 },
   { label: 'Settings', icon: Settings },

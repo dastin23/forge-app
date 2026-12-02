@@ -6,6 +6,9 @@ import usersRouter from '../modules/users/users.routes'
 import membersRouter from '../modules/members/members.routes'
 import membershipRouter from '../modules/membership/membership.routes'
 import paymentsRouter from '../modules/payments/payments.routes'
+import exercisesRouter from '../modules/exercises/exercises.routes'
+import programsRouter from '../modules/programs/programs.routes'
+import assignmentsRouter from '../modules/programs/assignments.routes'
 
 const router = Router()
 
@@ -40,6 +43,9 @@ router.use('/users', usersRouter)
 router.use('/members', membersRouter)
 router.use('/membership', membershipRouter)
 router.use('/payments', paymentsRouter)
+router.use('/exercises', exercisesRouter)
+router.use('/programs', programsRouter)
+router.use('/assignments', assignmentsRouter)
 
 export default router
 
