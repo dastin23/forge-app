@@ -1,2 +1,445 @@
-// Placeholder Prisma schema for FORGE.
-// Datasource, models, and migrations are defined in the Database Architecture stage.
+// FORGE - Prisma schema (Phase 1, Stage 1)
+// Datasource: PostgreSQL. Core MVP models for auth, operations, training, and progression foundation.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  TRAINER
+  MEMBER
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum MemberStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum MembershipStatus {
+  PENDING
+  ACTIVE
+  EXPIRED
+  CANCELLED
+  FROZEN
+}
+
+enum DurationUnit {
+  DAYS
+  WEEKS
+  MONTHS
+}
+
+enum PlanStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum PaymentStatus {
+  PAID
+  PENDING
+  FAILED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  CASH
+  TRANSFER
+  GATEWAY
+  OTHER
+}
+
+enum ExerciseType {
+  COMPOUND
+  ISOLATION
+}
+
+enum ExerciseDifficulty {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum ExerciseStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum ProgramGoal {
+  STRENGTH
+  HYPERTROPHY
+  ENDURANCE
+  GENERAL_FITNESS
+}
+
+enum ProgramDifficulty {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum ProgramStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum AssignmentStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum WorkoutSessionStatus {
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  passwordHash String
+  name         String
+  role         Role
+  status       UserStatus @default(ACTIVE)
+  lastLoginAt  DateTime?
+  deletedAt    DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  memberProfile      Member?              @relation("MemberUser")
+  assignedMembers    Member[]             @relation("MemberTrainer")
+  createdExercises   Exercise[]           @relation("ExerciseCreator")
+  createdPrograms    WorkoutProgram[]     @relation("ProgramCreator")
+  createdVersions    WorkoutProgramVersion[] @relation("ProgramVersionCreator")
+  trainerAssignments ProgramAssignment[]  @relation("AssignmentTrainer")
+  recordedPayments   Payment[]            @relation("PaymentRecorder")
+  auditLogs          AuditLog[]           @relation("AuditActor")
+
+  @@index([role])
+  @@index([status])
+}
+
+model Member {
+  id               String       @id @default(cuid())
+  memberCode       String       @unique
+  userId           String?      @unique
+  fullName         String
+  email            String?
+  phone            String
+  gender           String?
+  birthDate        DateTime?
+  address          String?
+  photoUrl         String?
+  joinDate         DateTime
+  status           MemberStatus @default(ACTIVE)
+  emergencyContact String?
+  notes            String?
+  assignedTrainerId String?
+  deletedAt        DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  user            User?               @relation("MemberUser", fields: [userId], references: [id], onDelete: SetNull)
+  assignedTrainer User?               @relation("MemberTrainer", fields: [assignedTrainerId], references: [id], onDelete: SetNull)
+  memberships     Membership[]
+  payments        Payment[]
+  assignments     ProgramAssignment[]
+  workoutSessions WorkoutSession[]
+
+  @@index([status])
+  @@index([assignedTrainerId])
+  @@index([fullName])
+  @@index([phone])
+}
+
+model MembershipPlan {
+  id             String       @id @default(cuid())
+  name           String
+  duration       Int
+  durationUnit   DurationUnit
+  price          Decimal      @db.Decimal(12, 2)
+  description    String?
+  status         PlanStatus   @default(ACTIVE)
+  benefits       String?
+  sessionsLimit  Int?
+  freezeEligible Boolean      @default(false)
+  deletedAt      DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  memberships Membership[]
+
+  @@index([status])
+}
+
+model Membership {
+  id           String           @id @default(cuid())
+  memberId     String
+  planId       String
+  startDate    DateTime
+  endDate      DateTime
+  status       MembershipStatus @default(PENDING)
+  activatedAt  DateTime?
+  cancelledAt  DateTime?
+  cancelReason String?
+  frozenAt     DateTime?
+  notes        String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  member  Member         @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  plan    MembershipPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  payments Payment[]
+
+  @@index([memberId])
+  @@index([planId])
+  @@index([status])
+  @@index([endDate])
+  @@index([memberId, status])
+}
+
+model Payment {
+  id               String        @id @default(cuid())
+  invoiceNumber    String        @unique
+  membershipId     String
+  memberId         String
+  amount           Decimal       @db.Decimal(12, 2)
+  method           PaymentMethod
+  status           PaymentStatus @default(PENDING)
+  paidAt           DateTime?
+  referenceNumber  String?
+  notes            String?
+  recordedByUserId String
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  member     Member     @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  recordedBy User       @relation("PaymentRecorder", fields: [recordedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([membershipId])
+  @@index([memberId])
+  @@index([status])
+  @@index([paidAt])
+  @@index([recordedByUserId])
+}
+
+model Exercise {
+  id                 String             @id @default(cuid())
+  name               String
+  muscleGroup        String
+  secondaryMuscleGroup String?
+  equipment          String
+  exerciseType       ExerciseType?
+  difficulty         ExerciseDifficulty?
+  instructions       String?
+  imageUrl           String?
+  videoUrl           String?
+  status             ExerciseStatus     @default(ACTIVE)
+  createdByUserId    String?
+  deletedAt          DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  createdBy       User?            @relation("ExerciseCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  programExercises ProgramExercise[]
+  exerciseLogs    WorkoutExerciseLog[]
+
+  @@index([name])
+  @@index([muscleGroup])
+  @@index([equipment])
+  @@index([status])
+}
+
+model WorkoutProgram {
+  id            String            @id @default(cuid())
+  name          String
+  description   String?
+  goal          ProgramGoal?
+  difficulty    ProgramDifficulty?
+  durationWeeks Int?
+  creatorId     String
+  status        ProgramStatus     @default(DRAFT)
+  deletedAt     DateTime?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  creator  User                    @relation("ProgramCreator", fields: [creatorId], references: [id], onDelete: Restrict)
+  days     WorkoutProgramDay[]
+  versions WorkoutProgramVersion[]
+
+  @@index([creatorId])
+  @@index([status])
+}
+
+model WorkoutProgramDay {
+  id        String  @id @default(cuid())
+  programId String
+  order     Int
+  name      String
+  isRestDay Boolean @default(false)
+
+  program   WorkoutProgram    @relation(fields: [programId], references: [id], onDelete: Cascade)
+  exercises ProgramExercise[]
+  sessions  WorkoutSession[]
+
+  @@unique([programId, order])
+  @@index([programId])
+}
+
+model ProgramExercise {
+  id             String  @id @default(cuid())
+  programDayId   String
+  exerciseId     String
+  order          Int
+  targetSets     Int
+  targetRepsMin  Int?
+  targetRepsMax  Int?
+  targetWeight   Decimal? @db.Decimal(10, 2)
+  targetRpe      Decimal? @db.Decimal(3, 1)
+  restSeconds    Int?
+  tempo          String?
+  notes          String?
+
+  programDay WorkoutProgramDay @relation(fields: [programDayId], references: [id], onDelete: Cascade)
+  exercise   Exercise          @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+
+  @@unique([programDayId, order])
+  @@index([programDayId])
+  @@index([exerciseId])
+}
+
+// Snapshot JSON versioning: assignments reference immutable versions, not live templates.
+model WorkoutProgramVersion {
+  id            String   @id @default(cuid())
+  programId     String
+  versionNumber Int
+  // Structured snapshot: { program, days: [{..., exercises:[...]}], snapshottedAt }
+  snapshot      Json
+  notes         String?
+  createdById   String
+  createdAt     DateTime @default(now())
+
+  program     WorkoutProgram      @relation(fields: [programId], references: [id], onDelete: Restrict)
+  createdBy   User                @relation("ProgramVersionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  assignments ProgramAssignment[]
+
+  @@unique([programId, versionNumber])
+  @@index([programId])
+  @@index([createdById])
+}
+
+model ProgramAssignment {
+  id               String           @id @default(cuid())
+  memberId         String
+  programVersionId String
+  trainerId        String?
+  startDate        DateTime
+  endDate          DateTime?
+  status           AssignmentStatus @default(ACTIVE)
+  notes            String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  member         Member                @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  programVersion WorkoutProgramVersion @relation(fields: [programVersionId], references: [id], onDelete: Restrict)
+  trainer        User?                 @relation("AssignmentTrainer", fields: [trainerId], references: [id], onDelete: SetNull)
+  sessions       WorkoutSession[]
+
+  @@index([memberId])
+  @@index([programVersionId])
+  @@index([trainerId])
+  @@index([status])
+  @@index([memberId, status])
+}
+
+model WorkoutSession {
+  id           String               @id @default(cuid())
+  memberId     String
+  assignmentId String?
+  programDayId String?
+  startedAt    DateTime
+  endedAt      DateTime?
+  status       WorkoutSessionStatus @default(IN_PROGRESS)
+  notes        String?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  member       Member              @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  assignment   ProgramAssignment?  @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+  programDay   WorkoutProgramDay?  @relation(fields: [programDayId], references: [id], onDelete: SetNull)
+  exerciseLogs WorkoutExerciseLog[]
+
+  @@index([memberId])
+  @@index([assignmentId])
+  @@index([programDayId])
+  @@index([status])
+  @@index([startedAt])
+  @@index([memberId, startedAt])
+}
+
+model WorkoutExerciseLog {
+  id         String  @id @default(cuid())
+  sessionId  String
+  exerciseId String
+  order      Int
+  notes      String?
+
+  session  WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  exercise Exercise       @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+  setLogs  SetLog[]
+
+  @@unique([sessionId, order])
+  @@index([sessionId])
+  @@index([exerciseId])
+}
+
+model SetLog {
+  id            String   @id @default(cuid())
+  exerciseLogId String
+  setNumber     Int
+  weight        Decimal? @db.Decimal(10, 2)
+  reps          Int?
+  rpe           Decimal? @db.Decimal(3, 1)
+  completed     Boolean  @default(false)
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  exerciseLog WorkoutExerciseLog @relation(fields: [exerciseLogId], references: [id], onDelete: Cascade)
+
+  @@unique([exerciseLogId, setNumber])
+  @@index([exerciseLogId])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorUserId String?
+  entity      String
+  entityId    String
+  action      String
+  before      Json?
+  after       Json?
+  createdAt   DateTime @default(now())
+
+  actor User? @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([actorUserId])
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
