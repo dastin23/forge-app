@@ -2,6 +2,7 @@
 import { computed, ref, watch, type Component } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import {
+  Activity,
   BarChart3,
   CalendarCheck,
   ClipboardList,
@@ -52,6 +53,11 @@ const navItems = computed<NavItem[]>(() => {
     label: auth.role === Role.Member ? 'Program Saya' : 'Assignments',
     to: { name: 'assignments' },
     icon: ListChecks,
+  })
+  items.push({
+    label: auth.role === Role.Member ? 'Latihan' : 'Workout Log',
+    to: { name: 'workout' },
+    icon: Activity,
   })
   if (auth.role === Role.Owner || auth.role === Role.Admin) {
     items.push({ label: 'Users', to: { name: 'users' }, icon: Users })
