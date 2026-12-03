@@ -160,6 +160,26 @@ Kebijakan attendance:
 - Ringkasan list berisi `total`, `currentlyIn`, `checkedOut`, `uniqueMembers`, dan `averageDurationMinutes`.
 - Check-in, check-out, dan perubahan catatan dicatat ke `AuditLog`; record tidak dihapus.
 
+## Body Metrics
+
+Body Metrics mencatat berat badan, tinggi badan, lingkar tubuh opsional, dan body fat opsional per tanggal pengukuran.
+
+| Endpoint | Akses | Keterangan |
+|---|---|---|
+| `GET /api/body-metrics` | Owner/Admin/Trainer/Member | List + pagination, filter `memberId`, `from`, `to`; Owner/Admin semua, Trainer member yang ditugaskan, Member miliknya |
+| `GET /api/body-metrics/trend` | Owner/Admin/Trainer/Member | Titik tren berat/tinggi/body fat + `latest` & `previous`, ter-scope |
+| `POST /api/body-metrics` | Owner/Admin/Trainer | Catat pengukuran baru |
+| `GET /api/body-metrics/:id` | Owner/Admin/Trainer/Member | Detail pengukuran, ter-scope |
+| `PATCH /api/body-metrics/:id` | Owner/Admin/Trainer | Koreksi pengukuran; field opsional bisa dikosongkan dengan `null` |
+
+Kebijakan body metrics:
+- `weightKg` dan `heightCm` wajib; `waistCm`, `chestCm`, `armsCm`, `thighCm`, dan `bodyFatPercent` opsional.
+- Satu member hanya boleh memiliki **satu pengukuran per tanggal**; duplikat mengembalikan `409`.
+- `measuredAt` diserialisasi `YYYY-MM-DD` dan disimpan sebagai `DATE`; decimal dikirim sebagai string.
+- Member hanya bisa membaca data miliknya; Trainer hanya member yang ditugaskan; Owner/Admin melihat semua member.
+- Koreksi dilakukan lewat `PATCH`, bukan hapus; perubahan meninggalkan jejak `AuditLog`.
+- Data hanya untuk pemantauan tren dan histori, **bukan diagnosis atau klaim kesehatan otomatis**. Foto tubuh masuk fase berikutnya.
+
 ## Exercise Library
 
 | Endpoint | Akses | Keterangan |
@@ -286,6 +306,7 @@ Halaman yang tersedia saat ini:
 - `/workout/:id` — sesi latihan mobile-first: set logging, rest timer, autosave, ringkasan
 - `/progress` — progres & analytics: volume mingguan, distribusi muscle group, saran double progression, PR, tren 1RM (Member melihat “Progress Saya”)
 - `/attendance` — attendance: check-in manual, check-out, riwayat, dan laporan harian (Member melihat “Kehadiran Saya”, read-only)
+- `/body-metrics` — metrik tubuh: berat, tinggi, lingkar tubuh, body fat, tren, dan riwayat (Member melihat “Metrik Tubuh Saya”, read-only)
 - `/users` — user management (Owner/Admin)
 - `/forbidden` — 403
 

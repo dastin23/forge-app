@@ -12,6 +12,7 @@ import {
   ListChecks,
   LogOut,
   Menu,
+  Ruler,
   Settings,
   TrendingUp,
   Users,
@@ -69,6 +70,11 @@ const navItems = computed<NavItem[]>(() => {
     label: auth.role === Role.Member ? 'Kehadiran Saya' : 'Attendance',
     to: { name: 'attendance' },
     icon: CalendarCheck,
+  })
+  items.push({
+    label: auth.role === Role.Member ? 'Metrik Tubuh Saya' : 'Body Metrics',
+    to: { name: 'body-metrics' },
+    icon: Ruler,
   })
   if (auth.role === Role.Owner || auth.role === Role.Admin) {
     items.push({ label: 'Users', to: { name: 'users' }, icon: Users })
