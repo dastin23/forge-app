@@ -288,8 +288,8 @@ function methodLabel(method: PaymentMethod): string {
     </p>
 
     <section class="rounded-2xl border border-black/5 bg-white shadow-sm">
-      <div class="grid gap-3 border-b border-black/5 p-4 sm:grid-cols-2 lg:grid-cols-5">
-        <div class="relative sm:col-span-2">
+      <div class="grid gap-3 border-b border-black/5 p-4 sm:grid-cols-2 lg:grid-cols-6">
+        <div class="relative sm:col-span-2 lg:col-span-2">
           <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-forge-slate" />
           <input
             v-model="search"
@@ -316,17 +316,17 @@ function methodLabel(method: PaymentMethod): string {
             {{ option.label }}
           </option>
         </select>
-        <div class="flex items-center gap-2">
+        <div class="flex min-w-0 items-center gap-2 sm:col-span-2 lg:col-span-2">
           <input
             v-model="fromDate"
             type="date"
-            class="w-full rounded-xl border border-black/10 bg-white px-2 py-2.5 text-xs text-forge-black outline-none focus:border-forge-teal"
+            class="min-w-0 flex-1 rounded-xl border border-black/10 bg-white px-2 py-2.5 text-xs text-forge-black outline-none focus:border-forge-teal"
             aria-label="Dari tanggal"
           />
           <input
             v-model="toDate"
             type="date"
-            class="w-full rounded-xl border border-black/10 bg-white px-2 py-2.5 text-xs text-forge-black outline-none focus:border-forge-teal"
+            class="min-w-0 flex-1 rounded-xl border border-black/10 bg-white px-2 py-2.5 text-xs text-forge-black outline-none focus:border-forge-teal"
             aria-label="Sampai tanggal"
           />
         </div>
