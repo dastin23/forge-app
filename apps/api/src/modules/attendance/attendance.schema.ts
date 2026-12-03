@@ -50,6 +50,11 @@ export const updateAttendanceSchema = z
     message: 'Minimal satu field harus diisi.',
   })
 
+export const selfCheckInSchema = z.object({
+  token: z.string().trim().min(1).optional(),
+  notes: z.string().trim().max(500).optional(),
+})
+
 export const idParamSchema = z.object({
   id: z.string().min(1),
 })
@@ -57,3 +62,4 @@ export const idParamSchema = z.object({
 export type ListAttendanceQuery = z.infer<typeof listAttendanceQuerySchema>
 export type CreateAttendanceInput = z.infer<typeof createAttendanceSchema>
 export type UpdateAttendanceInput = z.infer<typeof updateAttendanceSchema>
+export type SelfCheckInSchemaInput = z.infer<typeof selfCheckInSchema>

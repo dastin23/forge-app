@@ -1,19 +1,28 @@
 import { Router } from 'express'
 import { Role } from '@forge/shared'
-import type { ApiResponse, AttendanceListResult, AttendanceSummary } from '@forge/shared'
+import type {
+  ApiResponse,
+  AttendanceListResult,
+  AttendanceQrToken,
+  AttendanceSummary,
+  SelfCheckInInput,
+} from '@forge/shared'
 import { asyncHandler } from '../../utils/async-handler'
 import { authenticate, authorize } from '../../middleware/auth'
 import { validate } from '../../middleware/validate'
 import {
   createAttendance,
+  generateAttendanceQrToken,
   getAttendance,
   listAttendance,
+  selfCheckIn,
   updateAttendance,
 } from './attendance.service'
 import {
   createAttendanceSchema,
   idParamSchema,
   listAttendanceQuerySchema,
+  selfCheckInSchema,
   updateAttendanceSchema,
   type CreateAttendanceInput,
   type ListAttendanceQuery,
@@ -44,6 +53,27 @@ router.post(
       req.user!,
       req.body as CreateAttendanceInput,
     )
+    const body: ApiResponse<AttendanceSummary> = { success: true, data: attendance }
+    res.status(201).json(body)
+  }),
+)
+
+router.get(
+  '/qr-token',
+  authorize(Role.Owner, Role.Admin),
+  asyncHandler(async (req, res) => {
+    const qr = await generateAttendanceQrToken()
+    const body: ApiResponse<AttendanceQrToken> = { success: true, data: qr }
+    res.json(body)
+  }),
+)
+
+router.post(
+  '/self-check-in',
+  authorize(Role.Member),
+  validate({ body: selfCheckInSchema }),
+  asyncHandler(async (req, res) => {
+    const attendance = await selfCheckIn(req.user!, req.body as SelfCheckInInput)
     const body: ApiResponse<AttendanceSummary> = { success: true, data: attendance }
     res.status(201).json(body)
   }),

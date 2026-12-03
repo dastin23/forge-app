@@ -1,10 +1,22 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
-import { CalendarCheck, CheckCircle2, LogOut, Plus, Search, X } from 'lucide-vue-next'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import {
+  CalendarCheck,
+  CheckCircle2,
+  LogOut,
+  Plus,
+  QrCode,
+  RefreshCw,
+  ScanLine,
+  Search,
+  X,
+} from 'lucide-vue-next'
 import { AttendanceMethod, Role } from '@forge/shared'
 import type {
   ApiResponse,
   AttendanceListResult,
+  AttendanceQrToken,
   AttendanceStatus,
   AttendanceSummary,
   MemberSummary,
@@ -16,6 +28,8 @@ import { formatDate, todayInput } from '@/services/format'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
+const route = useRoute()
+const router = useRouter()
 const isManager = computed(() => auth.role === Role.Owner || auth.role === Role.Admin)
 const isMember = computed(() => auth.role === Role.Member)
 
@@ -47,6 +61,17 @@ const memberLoading = ref(false)
 const selectedMember = ref<MemberSummary | null>(null)
 const checkInAt = ref(nowDateTimeLocal())
 const notes = ref('')
+
+const showQr = ref(false)
+const qrToken = ref<AttendanceQrToken | null>(null)
+const qrLoading = ref(false)
+const qrError = ref('')
+const selfChecking = ref(false)
+let qrRefreshTimer: ReturnType<typeof setInterval> | undefined
+
+const checkedInToday = computed(() =>
+  attendance.value.some((record) => record.attendanceDate === todayInput()),
+)
 
 const statusOptions: Array<{ value: AttendanceStatus; label: string }> = [
   { value: 'checked_in', label: 'Masih di gym' },
@@ -146,6 +171,11 @@ watch([statusFilter, dateFilter], () => {
 
 onMounted(() => {
   void fetchAttendance()
+  void consumeQrQuery()
+})
+
+onBeforeUnmount(() => {
+  stopQrRefresh()
 })
 
 function goToPage(next: number): void {
@@ -249,6 +279,85 @@ async function checkOut(record: AttendanceSummary): Promise<void> {
     checkingOutId.value = ''
   }
 }
+
+function stopQrRefresh(): void {
+  if (qrRefreshTimer) {
+    clearInterval(qrRefreshTimer)
+    qrRefreshTimer = undefined
+  }
+}
+
+async function fetchQrToken(): Promise<void> {
+  qrLoading.value = true
+  qrError.value = ''
+  try {
+    const { data } = await api.get<ApiResponse<AttendanceQrToken>>('/attendance/qr-token')
+    if (!data.success || !data.data) {
+      throw new Error(data.error ?? 'Gagal membuat QR check-in.')
+    }
+    qrToken.value = data.data
+  } catch (caught) {
+    qrError.value = getApiErrorMessage(caught, 'Gagal membuat QR check-in.')
+  } finally {
+    qrLoading.value = false
+  }
+}
+
+function openQr(): void {
+  showQr.value = true
+  qrToken.value = null
+  void fetchQrToken()
+  stopQrRefresh()
+  qrRefreshTimer = setInterval(() => {
+    void fetchQrToken()
+  }, 60_000)
+}
+
+function closeQr(): void {
+  showQr.value = false
+  stopQrRefresh()
+}
+
+async function memberSelfCheckIn(token?: string): Promise<void> {
+  if (selfChecking.value) return
+  selfChecking.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    const { data } = await api.post<ApiResponse<AttendanceSummary>>(
+      '/attendance/self-check-in',
+      token ? { token } : {},
+    )
+    if (!data.success || !data.data) {
+      throw new Error(data.error ?? 'Gagal mencatat check-in.')
+    }
+    notice.value = `Check-in ${data.data.memberName} berhasil dicatat pada ${formatDate(
+      data.data.checkInAt,
+      true,
+    )}.`
+    await fetchAttendance()
+  } catch (caught) {
+    error.value = getApiErrorMessage(caught, 'Gagal mencatat check-in mandiri.')
+  } finally {
+    selfChecking.value = false
+  }
+}
+
+async function consumeQrQuery(): Promise<void> {
+  const value = route.query.checkin
+  const token = typeof value === 'string' ? value : ''
+  if (!token) return
+
+  if (isMember.value) {
+    await memberSelfCheckIn(token)
+  } else if (isManager.value) {
+    notice.value = 'QR check-in hanya dapat digunakan oleh akun Member.'
+  }
+
+  const query = { ...route.query }
+  delete query.checkin
+  await router.replace({ query })
+}
 </script>
 
 <template>
@@ -269,15 +378,45 @@ async function checkOut(record: AttendanceSummary): Promise<void> {
           }}
         </p>
       </div>
-      <button
-        v-if="isManager"
-        type="button"
-        class="inline-flex items-center justify-center gap-2 rounded-xl bg-forge-teal px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-forge-teal/90"
-        @click="openForm"
-      >
-        <Plus class="h-4 w-4" />
-        Check-in member
-      </button>
+      <div class="flex flex-wrap items-center gap-2">
+        <template v-if="isManager">
+          <button
+            type="button"
+            class="inline-flex items-center justify-center gap-2 rounded-xl border border-black/10 bg-white px-4 py-2.5 text-sm font-semibold text-forge-black transition hover:bg-black/5"
+            @click="openQr"
+          >
+            <QrCode class="h-4 w-4" />
+            QR Check-in
+          </button>
+          <button
+            type="button"
+            class="inline-flex items-center justify-center gap-2 rounded-xl bg-forge-teal px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-forge-teal/90"
+            @click="openForm"
+          >
+            <Plus class="h-4 w-4" />
+            Check-in member
+          </button>
+        </template>
+        <template v-else-if="isMember">
+          <span
+            v-if="checkedInToday"
+            class="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-700"
+          >
+            <CheckCircle2 class="h-4 w-4" />
+            Sudah check-in hari ini
+          </span>
+          <button
+            v-else
+            type="button"
+            :disabled="selfChecking"
+            class="inline-flex items-center justify-center gap-2 rounded-xl bg-forge-teal px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-forge-teal/90 disabled:cursor-not-allowed disabled:opacity-60"
+            @click="memberSelfCheckIn()"
+          >
+            <ScanLine class="h-4 w-4" />
+            {{ selfChecking ? 'Memproses...' : 'Check-in mandiri' }}
+          </button>
+        </template>
+      </div>
     </header>
 
     <p
@@ -615,6 +754,82 @@ async function checkOut(record: AttendanceSummary): Promise<void> {
             </button>
           </div>
         </form>
+      </div>
+    </div>
+
+    <!-- QR check-in modal -->
+    <div
+      v-if="showQr"
+      class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4 sm:items-center"
+      @click.self="closeQr"
+    >
+      <div class="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl sm:p-6">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h2 class="flex items-center gap-2 font-heading text-lg font-bold text-forge-black">
+              <QrCode class="h-4 w-4 text-forge-teal" />
+              QR Check-in
+            </h2>
+            <p class="mt-1 text-sm text-forge-slate">
+              Tampilkan QR ini di area gym. Member yang login dapat memindai QR untuk check-in
+              otomatis.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="rounded-lg p-2 text-forge-slate hover:bg-black/5"
+            aria-label="Tutup QR"
+            @click="closeQr"
+          >
+            <X class="h-4 w-4" />
+          </button>
+        </div>
+
+        <p
+          v-if="qrError"
+          class="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+        >
+          {{ qrError }}
+        </p>
+
+        <div v-if="qrLoading && !qrToken" class="mt-6 flex justify-center py-10">
+          <p class="text-sm text-forge-slate">Membuat QR...</p>
+        </div>
+
+        <div v-else-if="qrToken" class="mt-5 flex flex-col items-center gap-3">
+          <img
+            :src="qrToken.qrDataUrl"
+            alt="QR check-in attendance"
+            class="h-64 w-64 rounded-xl border border-black/10 bg-white p-2"
+          />
+          <p class="text-center text-xs text-forge-slate">
+            Berlaku sampai {{ formatDate(qrToken.expiresAt, true) }}. QR diperbarui otomatis.
+          </p>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              :disabled="qrLoading"
+              class="inline-flex items-center gap-2 rounded-xl border border-black/10 px-3 py-2 text-xs font-semibold text-forge-slate hover:bg-black/5 disabled:opacity-50"
+              @click="fetchQrToken"
+            >
+              <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': qrLoading }" />
+              Perbarui sekarang
+            </button>
+            <button
+              type="button"
+              class="rounded-xl border border-black/10 px-3 py-2 text-xs font-semibold text-forge-slate hover:bg-black/5"
+              @click="closeQr"
+            >
+              Tutup
+            </button>
+          </div>
+        </div>
+
+        <p class="mt-4 rounded-xl bg-forge-light px-3 py-2 text-[11px] leading-relaxed text-forge-slate">
+          Alur: member memindai QR dengan kamera ponsel → halaman attendance terbuka → check-in
+          tercatat otomatis. Check-in tetap divalidasi membership aktif dan aturan satu check-in
+          per hari di backend.
+        </p>
       </div>
     </div>
   </div>
