@@ -22,6 +22,7 @@ import type {
   TrainerDashboard,
 } from '@forge/shared'
 import { prisma } from '../../lib/prisma'
+import { getGymTimezone } from '../../lib/settings'
 import { getProgressionSummary } from '../progression/progression.service'
 import {
   addDays,
@@ -651,7 +652,7 @@ export async function getDashboard(
   actor: AuthUser,
   query: PeriodQuery,
 ): Promise<DashboardResult> {
-  const period = resolvePeriod(query)
+  const period = resolvePeriod(query, await getGymTimezone())
 
   if (actor.role === Role.Trainer) {
     return getTrainerDashboard(actor, period)

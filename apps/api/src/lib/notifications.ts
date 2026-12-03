@@ -10,6 +10,7 @@ import { Role } from '@forge/shared'
 import type { AuthUser } from '@forge/shared'
 import { prisma } from './prisma'
 import { syncExpiredMemberships } from './membership-status'
+import { getMembershipReminderDays } from './settings'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const REMINDER_LOOKBACK_DAYS = 7
@@ -90,21 +91,6 @@ function formatCurrency(value: Prisma.Decimal | string | number): string {
   }).format(Number(value))
 }
 
-/**
- * Reminder schedule is configurable via MEMBERSHIP_REMINDER_DAYS.
- * Default follows the PRD: 7, 3, 1, and 0 days before expiration.
- */
-export function membershipReminderDays(): number[] {
-  const raw = process.env.MEMBERSHIP_REMINDER_DAYS ?? '7,3,1,0'
-  const parsed = raw
-    .split(',')
-    .map((value) => Number(value.trim()))
-    .filter((value) => Number.isInteger(value) && value >= 0 && value <= 90)
-
-  const unique = Array.from(new Set(parsed))
-  return unique.length > 0 ? unique.sort((a, b) => b - a) : [7, 3, 1, 0]
-}
-
 interface MembershipReminderRow {
   id: string
   endDate: Date
@@ -158,7 +144,7 @@ export async function generateNotificationsForUser(user: AuthUser): Promise<void
       },
     })
 
-    const reminderDays = membershipReminderDays()
+    const reminderDays = await getMembershipReminderDays()
     for (const membership of memberships) {
       if (membership.status === PrismaMembershipStatus.EXPIRED) {
         entries.push({
@@ -183,7 +169,7 @@ export async function generateNotificationsForUser(user: AuthUser): Promise<void
   }
 
   if (user.role === Role.Owner || user.role === Role.Admin) {
-    const reminderDays = membershipReminderDays()
+    const reminderDays = await getMembershipReminderDays()
     const maxDays = Math.max(...reminderDays)
 
     const expiring = await prisma.membership.findMany({

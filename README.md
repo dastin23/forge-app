@@ -43,6 +43,9 @@ Variabel backend opsional:
 - `MEMBERSHIP_REMINDER_DAYS` — jadwal pengingat membership dalam hari sebelum berakhir (default `7,3,1,0`).
 - `PUBLIC_APP_URL` — URL aplikasi web yang ditanam di QR check-in (default `CORS_ORIGIN` atau `http://localhost:5173`).
 - `ATTENDANCE_QR_TTL_SECONDS` — masa berlaku token QR check-in dalam detik (default `300`).
+- `GYM_NAME` — nama gym awal saat baris Settings pertama kali dibuat.
+
+> `GYM_TIMEZONE`, `MEMBERSHIP_REMINDER_DAYS`, `ATTENDANCE_QR_TTL_SECONDS`, dan `GYM_NAME` hanya dipakai untuk **seed awal**. Setelah itu, nilai aktif dikelola lewat halaman **Settings** dan disimpan di database.
 
 ## Database (Prisma)
 
@@ -218,13 +221,34 @@ Dashboard role-scoped dan halaman analytics Owner/Admin dihitung dari data tersi
 
 Aturan dashboard & analytics:
 - `preset` default `30d`. Custom memakai `from` dan `to` format `YYYY-MM-DD`, harus diisi bersamaan dan `from <= to`.
-- Batas tanggal mengikuti `GYM_TIMEZONE` (default `Asia/Jakarta`); label chart dibentuk di backend.
+- Batas tanggal mengikuti zona waktu gym yang dikonfigurasi di Settings (default `Asia/Jakarta`, di-seed dari `GYM_TIMEZONE`); label chart dibentuk di backend.
 - Owner/Admin: total/aktif/expired/baru member, membership akan berakhir, revenue periode, pembayaran pending, attendance hari ini, tren revenue/attendance/member growth, distribusi membership & metode pembayaran, pembayaran terbaru, dan daftar membership akan berakhir.
 - Trainer: hanya member dengan `assignedTrainerId` dirinya; assignment aktif, sesi minggu ini/hari ini, attendance hari ini, member perlu perhatian (≥ 7 hari tanpa sesi), dan sesi terbaru.
 - Member: hanya profil member miliknya; membership, program aktif, sesi/kehadiran/volume/PR pada periode, tren body metric, serta sesi dan kehadiran terbaru. Data member lain tidak pernah dikirim.
 - Analytics Owner/Admin menambahkan renewal rate, retention rate, attendance rate, dan chart membership renewal.
 - Endpoint analytics mengembalikan `403` untuk Trainer/Member; dashboard tanpa autentikasi mengembalikan `401`.
 - Tidak ada metrik hardcoded; semua agregasi berasal dari database dan target respons dashboard < 3 detik.
+
+## Settings
+
+Halaman Settings (Owner/Admin) menyimpan identitas gym dan default operasional di database.
+
+| Endpoint | Akses | Keterangan |
+|---|---|---|
+| `GET /api/settings` | Owner/Admin | Baca pengaturan umum |
+| `PATCH /api/settings` | Owner/Admin | Ubah pengaturan umum; minimal satu field; perubahan dicatat di `AuditLog` |
+
+Field yang dapat diubah:
+- Identitas gym: `gymName` (wajib), `gymTagline`, `gymAddress`, `gymPhone`, `gymEmail`.
+- `timezone` — zona waktu gym (default `Asia/Jakarta`); dipakai untuk menentukan tanggal attendance dan periode dashboard/analytics.
+- `membershipReminderDays` — array hari pengingat membership sebelum berakhir (default `7,3,1,0`), dinormalisasi unik dan urut menurun (0–90 hari).
+- `attendanceQrTtlSeconds` — masa berlaku QR check-in dalam detik, 60–3600 (default `300`).
+
+Catatan:
+- Database adalah sumber kebenaran. Env `GYM_NAME`, `GYM_TIMEZONE`, `MEMBERSHIP_REMINDER_DAYS`, dan `ATTENDANCE_QR_TTL_SECONDS` hanya dipakai untuk mengisi nilai awal saat baris Settings pertama kali dibuat.
+- Halaman `/settings` menampilkan referensi role & akses. Hak akses tetap ditegakkan di backend, bukan hanya dari visibilitas menu.
+- Endpoint mengembalikan `403` untuk Trainer/Member dan `401` tanpa autentikasi.
+- Perubahan settings memengaruhi attendance, QR check-in, pengingat membership, dan periode dashboard/analytics secara langsung.
 
 ## PWA
 

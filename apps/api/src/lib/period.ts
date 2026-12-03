@@ -7,13 +7,6 @@ import type {
 const GYM_TIMEZONE = process.env.GYM_TIMEZONE ?? 'Asia/Jakarta'
 const DAY_MS = 24 * 60 * 60 * 1000
 
-const dateKeyFormatter = new Intl.DateTimeFormat('en-CA', {
-  timeZone: GYM_TIMEZONE,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-})
-
 const dayLabelFormatter = new Intl.DateTimeFormat('id-ID', {
   day: 'numeric',
   month: 'short',
@@ -26,8 +19,13 @@ const monthLabelFormatter = new Intl.DateTimeFormat('id-ID', {
   timeZone: 'UTC',
 })
 
-export function gymDateKey(value: Date): string {
-  const parts = dateKeyFormatter.formatToParts(value)
+export function gymDateKey(value: Date, timeZone: string = GYM_TIMEZONE): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(value)
   const year = parts.find((part) => part.type === 'year')?.value ?? ''
   const month = parts.find((part) => part.type === 'month')?.value ?? ''
   const day = parts.find((part) => part.type === 'day')?.value ?? ''
@@ -114,8 +112,11 @@ export interface ResolvedPeriod {
   todayDate: Date
 }
 
-export function resolvePeriod(query: PeriodQuery): ResolvedPeriod {
-  const todayKey = gymDateKey(new Date())
+export function resolvePeriod(
+  query: PeriodQuery,
+  timeZone: string = GYM_TIMEZONE,
+): ResolvedPeriod {
+  const todayKey = gymDateKey(new Date(), timeZone)
   const todayDate = dateOnlyToDb(todayKey)
 
   let preset: DashboardPeriodPreset = query.preset

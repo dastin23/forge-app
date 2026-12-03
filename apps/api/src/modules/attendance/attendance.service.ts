@@ -20,6 +20,7 @@ import type {
 import { prisma } from '../../lib/prisma'
 import { env } from '../../config/env'
 import { writeAudit } from '../../lib/audit'
+import { getAttendanceQrTtlSeconds, getGymTimezone } from '../../lib/settings'
 import { AppError } from '../../utils/http-error'
 import type {
   CreateAttendanceInput,
@@ -27,17 +28,12 @@ import type {
   UpdateAttendanceInput,
 } from './attendance.schema'
 
-const GYM_TIMEZONE = process.env.GYM_TIMEZONE ?? 'Asia/Jakarta'
 const FUTURE_TOLERANCE_MS = 5 * 60 * 1000
 const QR_TOKEN_TYPE = 'attendance-qr'
 // QR tokens use a derived secret so they can never be replayed as auth bearer tokens.
 const QR_SECRET = createHmac('sha256', env.jwtSecret)
   .update('forge-attendance-qr-v1')
   .digest('hex')
-const QR_TTL_SECONDS = Math.max(
-  60,
-  Number(process.env.ATTENDANCE_QR_TTL_SECONDS ?? 300),
-)
 const PUBLIC_APP_URL = (
   process.env.PUBLIC_APP_URL ??
   process.env.CORS_ORIGIN ??
@@ -53,15 +49,13 @@ type AttendanceWithRelations = Prisma.AttendanceGetPayload<{
   include: typeof attendanceInclude
 }>
 
-const dateKeyFormatter = new Intl.DateTimeFormat('en-CA', {
-  timeZone: GYM_TIMEZONE,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-})
-
-function gymDateKey(value: Date): string {
-  const parts = dateKeyFormatter.formatToParts(value)
+function gymDateKey(value: Date, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(value)
   const year = parts.find((part) => part.type === 'year')?.value ?? ''
   const month = parts.find((part) => part.type === 'month')?.value ?? ''
   const day = parts.find((part) => part.type === 'day')?.value ?? ''
@@ -270,7 +264,8 @@ async function recordCheckIn(
     }
   }
 
-  const attendanceDate = dateOnlyToDb(gymDateKey(checkInAt))
+  const timeZone = await getGymTimezone()
+  const attendanceDate = dateOnlyToDb(gymDateKey(checkInAt, timeZone))
   const existing = await prisma.attendance.findUnique({
     where: { memberId_attendanceDate: { memberId: member.id, attendanceDate } },
     select: { id: true },
@@ -380,12 +375,13 @@ export async function selfCheckIn(
 }
 
 export async function generateAttendanceQrToken(): Promise<AttendanceQrToken> {
+  const ttlSeconds = await getAttendanceQrTtlSeconds()
   const issuedAt = new Date()
-  const expiresAt = new Date(issuedAt.getTime() + QR_TTL_SECONDS * 1000)
+  const expiresAt = new Date(issuedAt.getTime() + ttlSeconds * 1000)
   const token = jwt.sign(
     { type: QR_TOKEN_TYPE, gym: 'forge' },
     QR_SECRET,
-    { expiresIn: QR_TTL_SECONDS },
+    { expiresIn: ttlSeconds },
   )
   const checkInUrl = `${PUBLIC_APP_URL}/attendance?checkin=${encodeURIComponent(token)}`
   const qrDataUrl = await QRCode.toDataURL(checkInUrl, {

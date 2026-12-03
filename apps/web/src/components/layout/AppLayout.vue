@@ -92,12 +92,11 @@ const navItems = computed<NavItem[]>(() => {
   if (auth.role === Role.Owner || auth.role === Role.Admin) {
     items.push({ label: 'Users', to: { name: 'users' }, icon: Users })
   }
+  if (auth.role === Role.Owner || auth.role === Role.Admin) {
+    items.push({ label: 'Settings', to: { name: 'settings' }, icon: Settings })
+  }
   return items
 })
-
-const upcomingItems: Array<{ label: string; icon: Component }> = [
-  { label: 'Settings', icon: Settings },
-]
 
 const roleLabel = computed(() =>
   auth.user ? (ROLE_LABELS[auth.user.role] ?? auth.user.role) : '',
@@ -203,23 +202,6 @@ async function handleLogout(): Promise<void> {
           <component :is="item.icon" class="h-4 w-4" />
           {{ item.label }}
         </RouterLink>
-
-        <p class="px-3 pt-5 pb-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/40">
-          Segera hadir
-        </p>
-        <span
-          v-for="item in upcomingItems"
-          :key="item.label"
-          class="flex items-center justify-between rounded-xl px-3 py-2 text-sm text-white/35"
-        >
-          <span class="flex items-center gap-3">
-            <component :is="item.icon" class="h-4 w-4" />
-            {{ item.label }}
-          </span>
-          <span class="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase">
-            Soon
-          </span>
-        </span>
       </nav>
 
       <div class="border-t border-white/10 p-3">

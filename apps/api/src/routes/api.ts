@@ -16,6 +16,7 @@ import bodyMetricsRouter from '../modules/body-metrics/body-metrics.routes'
 import notificationsRouter from '../modules/notifications/notifications.routes'
 import dashboardRouter from '../modules/dashboard/dashboard.routes'
 import analyticsRouter from '../modules/analytics/analytics.routes'
+import settingsRouter from '../modules/settings/settings.routes'
 
 const router = Router()
 
@@ -60,6 +61,7 @@ router.use('/body-metrics', bodyMetricsRouter)
 router.use('/notifications', notificationsRouter)
 router.use('/dashboard', dashboardRouter)
 router.use('/analytics', analyticsRouter)
+router.use('/settings', settingsRouter)
 
 export default router
 

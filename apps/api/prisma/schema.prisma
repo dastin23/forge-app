@@ -558,3 +558,20 @@ model AuditLog {
   @@index([entity, entityId])
   @@index([createdAt])
 }
+
+// Singleton general settings: gym identity and operational defaults.
+// Stored in the database so Owner/Admin can change them without redeploying.
+// Env vars are only used to seed the row the first time it is created.
+model GymSetting {
+  id                     String   @id @default(cuid())
+  gymName                String   @default("FORGE")
+  gymTagline             String?
+  gymAddress             String?
+  gymPhone               String?
+  gymEmail               String?
+  timezone               String   @default("Asia/Jakarta")
+  membershipReminderDays String   @default("7,3,1,0")
+  attendanceQrTtlSeconds Int      @default(300)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+}
