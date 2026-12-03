@@ -1,3 +1,6 @@
+import jwt from 'jsonwebtoken'
+import { createHmac } from 'node:crypto'
+import QRCode from 'qrcode'
 import {
   AttendanceMethod as PrismaAttendanceMethod,
   MembershipStatus as PrismaMembershipStatus,
@@ -8,11 +11,14 @@ import type {
   AttendanceListResult,
   AttendanceMethod,
   AttendancePeriodSummary,
+  AttendanceQrToken,
   AttendanceStatus,
   AttendanceSummary,
   AuthUser,
+  SelfCheckInInput,
 } from '@forge/shared'
 import { prisma } from '../../lib/prisma'
+import { env } from '../../config/env'
 import { writeAudit } from '../../lib/audit'
 import { AppError } from '../../utils/http-error'
 import type {
@@ -23,6 +29,20 @@ import type {
 
 const GYM_TIMEZONE = process.env.GYM_TIMEZONE ?? 'Asia/Jakarta'
 const FUTURE_TOLERANCE_MS = 5 * 60 * 1000
+const QR_TOKEN_TYPE = 'attendance-qr'
+// QR tokens use a derived secret so they can never be replayed as auth bearer tokens.
+const QR_SECRET = createHmac('sha256', env.jwtSecret)
+  .update('forge-attendance-qr-v1')
+  .digest('hex')
+const QR_TTL_SECONDS = Math.max(
+  60,
+  Number(process.env.ATTENDANCE_QR_TTL_SECONDS ?? 300),
+)
+const PUBLIC_APP_URL = (
+  process.env.PUBLIC_APP_URL ??
+  process.env.CORS_ORIGIN ??
+  'http://localhost:5173'
+).replace(/\/+$/, '')
 
 const attendanceInclude = {
   member: { select: { id: true, fullName: true, memberCode: true } },
@@ -192,14 +212,13 @@ export async function getAttendance(user: AuthUser, id: string): Promise<Attenda
   return toAttendanceSummary(attendance)
 }
 
-export async function createAttendance(
-  actor: AuthUser,
-  input: CreateAttendanceInput,
-): Promise<AttendanceSummary> {
-  const now = new Date()
-
+async function findCheckInMember(memberId: string): Promise<{
+  id: string
+  fullName: string
+  memberCode: string
+}> {
   const member = await prisma.member.findFirst({
-    where: { id: input.memberId, deletedAt: null },
+    where: { id: memberId, deletedAt: null },
     select: { id: true, fullName: true, memberCode: true, status: true },
   })
   if (!member) {
@@ -208,14 +227,17 @@ export async function createAttendance(
   if (member.status === 'ARCHIVED') {
     throw new AppError(400, 'Member yang diarsipkan tidak dapat melakukan check-in.')
   }
+  return { id: member.id, fullName: member.fullName, memberCode: member.memberCode }
+}
 
+async function assertActiveMembership(memberId: string, now: Date): Promise<void> {
   const activeMembership = await prisma.membership.findFirst({
     where: {
-      memberId: member.id,
+      memberId,
       status: PrismaMembershipStatus.ACTIVE,
       endDate: { gte: now },
     },
-    select: { id: true, endDate: true },
+    select: { id: true },
   })
   if (!activeMembership) {
     throw new AppError(
@@ -223,13 +245,22 @@ export async function createAttendance(
       'Member belum memiliki membership aktif. Aktifkan membership terlebih dahulu.',
     )
   }
+}
 
-  const checkInAt = input.checkInAt ?? now
+async function recordCheckIn(
+  actor: AuthUser,
+  member: { id: string; fullName: string; memberCode: string },
+  method: PrismaAttendanceMethod,
+  checkInAt: Date,
+  checkOutAt: Date | null,
+  notes: string | null,
+): Promise<AttendanceSummary> {
+  const now = new Date()
+
   if (checkInAt.getTime() > now.getTime() + FUTURE_TOLERANCE_MS) {
     throw new AppError(400, 'Waktu check-in tidak boleh di masa depan.')
   }
 
-  const checkOutAt = input.checkOutAt ?? null
   if (checkOutAt) {
     if (checkOutAt.getTime() < checkInAt.getTime()) {
       throw new AppError(400, 'Waktu check-out harus setelah check-in.')
@@ -255,9 +286,9 @@ export async function createAttendance(
         attendanceDate,
         checkInAt,
         checkOutAt,
-        method: PrismaAttendanceMethod.MANUAL,
+        method,
         recordedByUserId: actor.id,
-        notes: input.notes ?? null,
+        notes,
       },
       include: attendanceInclude,
     })
@@ -282,6 +313,92 @@ export async function createAttendance(
       throw new AppError(409, 'Member sudah memiliki attendance pada tanggal tersebut.')
     }
     throw error
+  }
+}
+
+export async function createAttendance(
+  actor: AuthUser,
+  input: CreateAttendanceInput,
+): Promise<AttendanceSummary> {
+  const now = new Date()
+  const member = await findCheckInMember(input.memberId)
+  await assertActiveMembership(member.id, now)
+
+  return recordCheckIn(
+    actor,
+    member,
+    PrismaAttendanceMethod.MANUAL,
+    input.checkInAt ?? now,
+    input.checkOutAt ?? null,
+    input.notes ?? null,
+  )
+}
+
+function verifyQrToken(token: string): void {
+  try {
+    const payload = jwt.verify(token, QR_SECRET) as jwt.JwtPayload
+    if (payload.type !== QR_TOKEN_TYPE) {
+      throw new Error('Unexpected token type')
+    }
+  } catch {
+    throw new AppError(400, 'QR check-in tidak valid atau sudah kedaluwarsa.')
+  }
+}
+
+export async function selfCheckIn(
+  actor: AuthUser,
+  input: SelfCheckInInput,
+): Promise<AttendanceSummary> {
+  const member = await prisma.member.findFirst({
+    where: { userId: actor.id, deletedAt: null },
+    select: { id: true, fullName: true, memberCode: true, status: true },
+  })
+  if (!member) {
+    throw new AppError(403, 'Profil member untuk akun ini tidak ditemukan.')
+  }
+  if (member.status === 'ARCHIVED') {
+    throw new AppError(400, 'Member yang diarsipkan tidak dapat melakukan check-in.')
+  }
+
+  const now = new Date()
+  let method: PrismaAttendanceMethod = PrismaAttendanceMethod.SELF
+  if (input.token) {
+    verifyQrToken(input.token)
+    method = PrismaAttendanceMethod.QR
+  }
+
+  await assertActiveMembership(member.id, now)
+
+  return recordCheckIn(
+    actor,
+    { id: member.id, fullName: member.fullName, memberCode: member.memberCode },
+    method,
+    now,
+    null,
+    input.notes ?? null,
+  )
+}
+
+export async function generateAttendanceQrToken(): Promise<AttendanceQrToken> {
+  const issuedAt = new Date()
+  const expiresAt = new Date(issuedAt.getTime() + QR_TTL_SECONDS * 1000)
+  const token = jwt.sign(
+    { type: QR_TOKEN_TYPE, gym: 'forge' },
+    QR_SECRET,
+    { expiresIn: QR_TTL_SECONDS },
+  )
+  const checkInUrl = `${PUBLIC_APP_URL}/attendance?checkin=${encodeURIComponent(token)}`
+  const qrDataUrl = await QRCode.toDataURL(checkInUrl, {
+    errorCorrectionLevel: 'M',
+    margin: 1,
+    width: 320,
+  })
+
+  return {
+    token,
+    expiresAt: expiresAt.toISOString(),
+    checkInUrl,
+    qrDataUrl,
   }
 }
 

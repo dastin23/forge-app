@@ -51,3 +51,15 @@ export interface UpdateAttendanceInput {
   checkOutAt?: string | null
   notes?: string
 }
+
+export interface AttendanceQrToken {
+  token: string
+  expiresAt: string
+  checkInUrl: string
+  qrDataUrl: string
+}
+
+export interface SelfCheckInInput {
+  token?: string
+  notes?: string
+}

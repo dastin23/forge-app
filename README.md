@@ -41,6 +41,8 @@ cp apps/web/.env.example apps/web/.env
 Variabel backend opsional:
 - `GYM_TIMEZONE` — zona waktu untuk menentukan tanggal attendance (default `Asia/Jakarta`).
 - `MEMBERSHIP_REMINDER_DAYS` — jadwal pengingat membership dalam hari sebelum berakhir (default `7,3,1,0`).
+- `PUBLIC_APP_URL` — URL aplikasi web yang ditanam di QR check-in (default `CORS_ORIGIN` atau `http://localhost:5173`).
+- `ATTENDANCE_QR_TTL_SECONDS` — masa berlaku token QR check-in dalam detik (default `300`).
 
 ## Database (Prisma)
 
@@ -149,6 +151,8 @@ Attendance core mencakup check-in manual, riwayat, check-out opsional, dan lapor
 |---|---|---|
 | `GET /api/attendance` | Owner/Admin/Trainer/Member | List + filter tanggal/status/metode/search; Owner/Admin semua, Trainer member yang ditugaskan, Member miliknya |
 | `POST /api/attendance` | Owner/Admin | Check-in manual member |
+| `GET /api/attendance/qr-token` | Owner/Admin | Buat token QR check-in jangka pendek + data URL QR |
+| `POST /api/attendance/self-check-in` | Member | Check-in mandiri; kirim `token` QR untuk metode `QR`, tanpa token untuk metode `SELF` |
 | `GET /api/attendance/:id` | Owner/Admin/Trainer/Member | Detail attendance, ter-scope |
 | `PATCH /api/attendance/:id` | Owner/Admin | Isi/ubah check-out atau catatan |
 
@@ -156,7 +160,9 @@ Kebijakan attendance:
 - Satu member hanya boleh memiliki **satu record attendance per tanggal gym**; duplikat mengembalikan `409`.
 - Check-in hanya untuk member non-`archived` yang memiliki membership `active` dan belum kedaluwarsa; jika tidak, API mengembalikan `400`.
 - Tanggal attendance mengikuti zona waktu gym dari `GYM_TIMEZONE` (default `Asia/Jakarta`) dan disimpan sebagai `DATE`.
-- Check-in manual saat ini memakai metode `MANUAL`; enum `QR` dan `SELF` sudah disiapkan untuk fase berikutnya.
+- Check-in manual memakai metode `MANUAL`; QR memakai `QR`; check-in mandiri tanpa QR memakai `SELF`.
+- QR check-in memakai JWT bertipe `attendance-qr` dengan masa berlaku `ATTENDANCE_QR_TTL_SECONDS` (default 300 detik). QR berisi URL `${PUBLIC_APP_URL}/attendance?checkin=<token>`; setelah member login, halaman attendance mengirim token ke API dan mencatat check-in. Token tidak disimpan di database.
+- Check-in mandiri hanya untuk akun Member yang terhubung ke profil member; validasi membership dan aturan duplikat tetap berlaku di backend.
 - Check-out opsional; durasi dihitung dari selisih check-in dan check-out.
 - Ringkasan list berisi `total`, `currentlyIn`, `checkedOut`, `uniqueMembers`, dan `averageDurationMinutes`.
 - Check-in, check-out, dan perubahan catatan dicatat ke `AuditLog`; record tidak dihapus.
@@ -200,6 +206,36 @@ Kebijakan notifikasi:
 - Pembayaran `paid` mengirim notifikasi konfirmasi ke Member (jika akun member terhubung); assignment program baru mengirim notifikasi ke Member.
 - Kanal saat ini hanya in-app. Email/WhatsApp/push serta reminder workout/PR/inactive member masuk fase berikutnya.
 - Notifikasi bersifat append-only; menandai dibaca hanya mengisi `readAt`, tidak menghapus riwayat.
+
+## Dashboard & Analytics
+
+Dashboard role-scoped dan halaman analytics Owner/Admin dihitung dari data tersimpan (member, membership, pembayaran, attendance, sesi latihan, body metric, dan PR).
+
+| Endpoint | Akses | Keterangan |
+|---|---|---|
+| `GET /api/dashboard?preset=` | Semua terautentikasi | Ringkasan dashboard sesuai role; preset `7d`, `30d`, `90d`, `12m`, atau custom `from`/`to` |
+| `GET /api/analytics/overview?preset=` | Owner/Admin | Metrik dan chart analytics operasional per periode |
+
+Aturan dashboard & analytics:
+- `preset` default `30d`. Custom memakai `from` dan `to` format `YYYY-MM-DD`, harus diisi bersamaan dan `from <= to`.
+- Batas tanggal mengikuti `GYM_TIMEZONE` (default `Asia/Jakarta`); label chart dibentuk di backend.
+- Owner/Admin: total/aktif/expired/baru member, membership akan berakhir, revenue periode, pembayaran pending, attendance hari ini, tren revenue/attendance/member growth, distribusi membership & metode pembayaran, pembayaran terbaru, dan daftar membership akan berakhir.
+- Trainer: hanya member dengan `assignedTrainerId` dirinya; assignment aktif, sesi minggu ini/hari ini, attendance hari ini, member perlu perhatian (≥ 7 hari tanpa sesi), dan sesi terbaru.
+- Member: hanya profil member miliknya; membership, program aktif, sesi/kehadiran/volume/PR pada periode, tren body metric, serta sesi dan kehadiran terbaru. Data member lain tidak pernah dikirim.
+- Analytics Owner/Admin menambahkan renewal rate, retention rate, attendance rate, dan chart membership renewal.
+- Endpoint analytics mengembalikan `403` untuk Trainer/Member; dashboard tanpa autentikasi mengembalikan `401`.
+- Tidak ada metrik hardcoded; semua agregasi berasal dari database dan target respons dashboard < 3 detik.
+
+## PWA
+
+Aplikasi web FORGE dapat dipasang sebagai PWA (Progressive Web App).
+
+- Manifest dan service worker dihasilkan oleh `vite-plugin-pwa` saat production build (`dist/manifest.webmanifest`, `dist/sw.js`).
+- Mode tampilan `standalone`, theme color `#27272a`, ikon `pwa-192x192.png`, `pwa-512x512.png` (termasuk maskable), dan `apple-touch-icon.png` ada di `apps/web/public`.
+- Service worker mem-precache app shell (HTML/JS/CSS/ikon) dan memakai navigation fallback ke `index.html`; halaman yang sudah dimuat tetap bisa dibuka saat koneksi bermasalah.
+- **Respons API tidak pernah di-cache** (`NetworkOnly`), sehingga data member, pembayaran, dan attendance tidak tersimpan di cache perangkat dan selalu diambil dari server.
+- Service worker aktif pada production build/preview, bukan pada `vite dev`. Strategi update `autoUpdate`; versi baru mengambil alih setelah reload.
+- Untuk menguji: `npm run build -w @forge/web` lalu `npm run preview -w @forge/web`, buka di browser dan gunakan opsi “Install app”.
 
 ## Exercise Library
 
@@ -316,7 +352,8 @@ npm run dev:api
 
 Halaman yang tersedia saat ini:
 - `/login`, `/forgot-password`, `/reset-password`
-- `/` — dashboard (butuh login)
+- `/` — dashboard role-scoped: operasional gym (Owner/Admin), member binaan (Trainer), membership/program/aktivitas (Member)
+- `/analytics` — analytics & reporting Owner/Admin: tren, renewal, retention, attendance, distribusi (periode fleksibel)
 - `/members`, `/members/:id` — member management (ter-scope per peran)
 - `/membership` — membership & paket
 - `/payments` — pembayaran (Trainer tidak memiliki akses)

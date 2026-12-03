@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch, type Component } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import {
   Activity,
@@ -36,6 +36,7 @@ const router = useRouter()
 const route = useRoute()
 const mobileOpen = ref(false)
 const unreadCount = ref(0)
+const isOnline = ref(typeof navigator === 'undefined' ? true : navigator.onLine)
 
 const ROLE_LABELS: Record<string, string> = {
   owner: 'Owner',
@@ -86,13 +87,15 @@ const navItems = computed<NavItem[]>(() => {
     icon: Bell,
   })
   if (auth.role === Role.Owner || auth.role === Role.Admin) {
+    items.push({ label: 'Analytics', to: { name: 'analytics' }, icon: BarChart3 })
+  }
+  if (auth.role === Role.Owner || auth.role === Role.Admin) {
     items.push({ label: 'Users', to: { name: 'users' }, icon: Users })
   }
   return items
 })
 
 const upcomingItems: Array<{ label: string; icon: Component }> = [
-  { label: 'Analytics', icon: BarChart3 },
   { label: 'Settings', icon: Settings },
 ]
 
@@ -133,7 +136,18 @@ async function fetchUnreadCount(): Promise<void> {
 
 onMounted(() => {
   void fetchUnreadCount()
+  window.addEventListener('online', updateOnlineStatus)
+  window.addEventListener('offline', updateOnlineStatus)
 })
+
+onBeforeUnmount(() => {
+  window.removeEventListener('online', updateOnlineStatus)
+  window.removeEventListener('offline', updateOnlineStatus)
+})
+
+function updateOnlineStatus(): void {
+  isOnline.value = navigator.onLine
+}
 
 async function handleLogout(): Promise<void> {
   await auth.logout()
@@ -274,6 +288,15 @@ async function handleLogout(): Promise<void> {
           </span>
         </div>
       </header>
+
+      <div
+        v-if="!isOnline"
+        class="border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-xs font-medium text-amber-800 md:px-8"
+        role="status"
+      >
+        Anda sedang offline. Halaman yang tersimpan tetap dapat dibuka; data terbaru memerlukan
+        koneksi internet.
+      </div>
 
       <main class="flex-1 px-4 py-6 md:px-8 md:py-8">
         <RouterView />
