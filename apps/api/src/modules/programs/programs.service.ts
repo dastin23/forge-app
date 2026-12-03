@@ -27,6 +27,7 @@ import type {
 } from '@forge/shared'
 import { prisma } from '../../lib/prisma'
 import { writeAudit } from '../../lib/audit'
+import { notifyAssignmentCreated } from '../../lib/notifications'
 import { AppError } from '../../utils/http-error'
 import type {
   CreateAssignmentInput,
@@ -1011,7 +1012,7 @@ export async function createAssignment(
 ): Promise<ProgramAssignmentDetail> {
   const member = await prisma.member.findFirst({
     where: { id: input.memberId, deletedAt: null },
-    select: { id: true, fullName: true, status: true, assignedTrainerId: true },
+    select: { id: true, fullName: true, status: true, assignedTrainerId: true, userId: true },
   })
   if (!member) {
     throw new AppError(404, 'Member tidak ditemukan.')
@@ -1105,6 +1106,16 @@ export async function createAssignment(
       programVersionId: created.programVersionId,
       trainerId: created.trainerId,
     },
+  })
+
+  const version = await prisma.workoutProgramVersion.findUnique({
+    where: { id: created.programVersionId },
+    select: { program: { select: { name: true } } },
+  })
+  await notifyAssignmentCreated({
+    userId: member.userId,
+    assignmentId: created.id,
+    programName: version?.program.name ?? 'Program latihan',
   })
 
   return getAssignment(actor, created.id)

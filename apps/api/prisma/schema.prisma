@@ -62,6 +62,15 @@ enum PaymentMethod {
   OTHER
 }
 
+enum NotificationType {
+  MEMBERSHIP_EXPIRING
+  MEMBERSHIP_EXPIRED
+  PAYMENT_PENDING
+  PAYMENT_CONFIRMED
+  ASSIGNMENT_NEW
+  SYSTEM
+}
+
 enum ExerciseType {
   COMPOUND
   ISOLATION
@@ -137,6 +146,7 @@ model User {
   recordedPayments   Payment[]            @relation("PaymentRecorder")
   recordedAttendances Attendance[]        @relation("AttendanceRecorder")
   recordedBodyMetrics BodyMetric[]        @relation("BodyMetricRecorder")
+  notifications      Notification[]
   auditLogs          AuditLog[]           @relation("AuditActor")
   passwordResetTokens PasswordResetToken[]
 
@@ -310,6 +320,25 @@ model BodyMetric {
   @@index([measuredAt])
   @@index([memberId, measuredAt])
   @@index([recordedByUserId])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  message   String
+  link      String?
+  dedupeKey String
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, readAt])
+  @@index([userId, createdAt])
+  @@index([createdAt])
 }
 
 model Exercise {

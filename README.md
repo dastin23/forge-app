@@ -40,6 +40,7 @@ cp apps/web/.env.example apps/web/.env
 
 Variabel backend opsional:
 - `GYM_TIMEZONE` — zona waktu untuk menentukan tanggal attendance (default `Asia/Jakarta`).
+- `MEMBERSHIP_REMINDER_DAYS` — jadwal pengingat membership dalam hari sebelum berakhir (default `7,3,1,0`).
 
 ## Database (Prisma)
 
@@ -180,6 +181,26 @@ Kebijakan body metrics:
 - Koreksi dilakukan lewat `PATCH`, bukan hapus; perubahan meninggalkan jejak `AuditLog`.
 - Data hanya untuk pemantauan tren dan histori, **bukan diagnosis atau klaim kesehatan otomatis**. Foto tubuh masuk fase berikutnya.
 
+## Notifications
+
+Notification Center internal (in-app) menampilkan pengingat membership, status pembayaran, dan program baru.
+
+| Endpoint | Akses | Keterangan |
+|---|---|---|
+| `GET /api/notifications` | Semua terautentikasi | List notifikasi milik sendiri + pagination; filter `unreadOnly=true` |
+| `GET /api/notifications/unread-count` | Semua terautentikasi | Jumlah notifikasi belum dibaca |
+| `PATCH /api/notifications/:id/read` | Semua terautentikasi | Tandai satu notifikasi sebagai dibaca (idempotent) |
+| `POST /api/notifications/read-all` | Semua terautentikasi | Tandai semua notifikasi milik sendiri sebagai dibaca |
+
+Kebijakan notifikasi:
+- Semua endpoint hanya mengakses notifikasi milik user yang login; notifikasi user lain `404`.
+- Setiap notifikasi memiliki `dedupeKey` unik per user sehingga pengingat yang sama tidak dibuat berulang.
+- Pengingat membership mengikuti `MEMBERSHIP_REMINDER_DAYS` (default 7/3/1/0 hari) dan dibuat saat daftar/penghitung notifikasi diminta.
+- Owner/Admin menerima pengingat membership member dan pembayaran `pending`; Member menerima pengingat membership miliknya.
+- Pembayaran `paid` mengirim notifikasi konfirmasi ke Member (jika akun member terhubung); assignment program baru mengirim notifikasi ke Member.
+- Kanal saat ini hanya in-app. Email/WhatsApp/push serta reminder workout/PR/inactive member masuk fase berikutnya.
+- Notifikasi bersifat append-only; menandai dibaca hanya mengisi `readAt`, tidak menghapus riwayat.
+
 ## Exercise Library
 
 | Endpoint | Akses | Keterangan |
@@ -307,6 +328,7 @@ Halaman yang tersedia saat ini:
 - `/progress` — progres & analytics: volume mingguan, distribusi muscle group, saran double progression, PR, tren 1RM (Member melihat “Progress Saya”)
 - `/attendance` — attendance: check-in manual, check-out, riwayat, dan laporan harian (Member melihat “Kehadiran Saya”, read-only)
 - `/body-metrics` — metrik tubuh: berat, tinggi, lingkar tubuh, body fat, tren, dan riwayat (Member melihat “Metrik Tubuh Saya”, read-only)
+- `/notifications` — notification center: pengingat membership, pembayaran, dan program baru (bell dengan badge belum dibaca di header)
 - `/users` — user management (Owner/Admin)
 - `/forbidden` — 403
 

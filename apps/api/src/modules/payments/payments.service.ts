@@ -13,6 +13,7 @@ import type {
 } from '@forge/shared'
 import { prisma } from '../../lib/prisma'
 import { writeAudit } from '../../lib/audit'
+import { notifyPaymentConfirmed, notifyPaymentPending } from '../../lib/notifications'
 import { activateMembershipIfPending } from '../membership/membership.service'
 import { AppError } from '../../utils/http-error'
 import type {
@@ -22,7 +23,7 @@ import type {
 } from './payments.schema'
 
 const paymentInclude = {
-  member: { select: { fullName: true, memberCode: true } },
+  member: { select: { fullName: true, memberCode: true, userId: true } },
   membership: { select: { plan: { select: { name: true } } } },
   recordedBy: { select: { id: true, name: true } },
 } satisfies Prisma.PaymentInclude
@@ -153,7 +154,7 @@ export async function createPayment(
   const membership = await prisma.membership.findUnique({
     where: { id: input.membershipId },
     include: {
-      member: { select: { id: true, fullName: true, status: true } },
+      member: { select: { id: true, fullName: true, status: true, userId: true } },
       plan: { select: { name: true } },
     },
   })
@@ -187,6 +188,20 @@ export async function createPayment(
 
   if (status === PrismaPaymentStatus.PAID) {
     await activateMembershipIfPending(membership.id, paidAt ?? new Date())
+    await notifyPaymentConfirmed({
+      userId: membership.member.userId,
+      paymentId: payment.id,
+      invoiceNumber: payment.invoiceNumber,
+      amount: payment.amount,
+    })
+  } else if (status === PrismaPaymentStatus.PENDING) {
+    await notifyPaymentPending({
+      paymentId: payment.id,
+      invoiceNumber: payment.invoiceNumber,
+      amount: payment.amount,
+      memberName: payment.member.fullName,
+      memberCode: payment.member.memberCode,
+    })
   }
 
   await writeAudit({
@@ -234,6 +249,22 @@ export async function updatePaymentStatus(
 
   if (status === PrismaPaymentStatus.PAID) {
     await activateMembershipIfPending(existing.membershipId, updated.paidAt ?? new Date())
+    if (existing.status !== PrismaPaymentStatus.PAID) {
+      await notifyPaymentConfirmed({
+        userId: updated.member.userId,
+        paymentId: updated.id,
+        invoiceNumber: updated.invoiceNumber,
+        amount: updated.amount,
+      })
+    }
+  } else if (status === PrismaPaymentStatus.PENDING && existing.status !== PrismaPaymentStatus.PENDING) {
+    await notifyPaymentPending({
+      paymentId: updated.id,
+      invoiceNumber: updated.invoiceNumber,
+      amount: updated.amount,
+      memberName: updated.member.fullName,
+      memberCode: updated.member.memberCode,
+    })
   }
 
   await writeAudit({

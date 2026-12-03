@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch, type Component } from 'vue'
+import { computed, onMounted, ref, watch, type Component } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import {
   Activity,
   BarChart3,
+  Bell,
   CalendarCheck,
   ClipboardList,
   CreditCard,
@@ -20,6 +21,8 @@ import {
   X,
 } from 'lucide-vue-next'
 import { Role } from '@forge/shared'
+import type { ApiResponse, NotificationUnreadCount } from '@forge/shared'
+import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 
 interface NavItem {
@@ -32,6 +35,7 @@ const auth = useAuthStore()
 const router = useRouter()
 const route = useRoute()
 const mobileOpen = ref(false)
+const unreadCount = ref(0)
 
 const ROLE_LABELS: Record<string, string> = {
   owner: 'Owner',
@@ -76,6 +80,11 @@ const navItems = computed<NavItem[]>(() => {
     to: { name: 'body-metrics' },
     icon: Ruler,
   })
+  items.push({
+    label: auth.role === Role.Member ? 'Notifikasi Saya' : 'Notifications',
+    to: { name: 'notifications' },
+    icon: Bell,
+  })
   if (auth.role === Role.Owner || auth.role === Role.Admin) {
     items.push({ label: 'Users', to: { name: 'users' }, icon: Users })
   }
@@ -105,8 +114,26 @@ watch(
   () => route.fullPath,
   () => {
     mobileOpen.value = false
+    void fetchUnreadCount()
   },
 )
+
+async function fetchUnreadCount(): Promise<void> {
+  try {
+    const { data } = await api.get<ApiResponse<NotificationUnreadCount>>(
+      '/notifications/unread-count',
+    )
+    if (data.success) {
+      unreadCount.value = data.data?.unreadCount ?? 0
+    }
+  } catch {
+    // The badge is non-critical; keep the last known count on failure.
+  }
+}
+
+onMounted(() => {
+  void fetchUnreadCount()
+})
 
 async function handleLogout(): Promise<void> {
   await auth.logout()
@@ -226,11 +253,26 @@ async function handleLogout(): Promise<void> {
             </p>
           </div>
         </div>
-        <span
-          class="rounded-full border border-forge-teal/20 bg-forge-teal/10 px-3 py-1 text-xs font-semibold text-forge-teal"
-        >
-          {{ roleLabel }}
-        </span>
+        <div class="flex items-center gap-2">
+          <RouterLink
+            :to="{ name: 'notifications' }"
+            class="relative rounded-lg p-2 text-forge-slate transition hover:bg-black/5"
+            aria-label="Notifikasi"
+          >
+            <Bell class="h-5 w-5" />
+            <span
+              v-if="unreadCount > 0"
+              class="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-forge-teal px-1 text-[10px] font-bold text-white"
+            >
+              {{ unreadCount > 99 ? '99+' : unreadCount }}
+            </span>
+          </RouterLink>
+          <span
+            class="rounded-full border border-forge-teal/20 bg-forge-teal/10 px-3 py-1 text-xs font-semibold text-forge-teal"
+          >
+            {{ roleLabel }}
+          </span>
+        </div>
       </header>
 
       <main class="flex-1 px-4 py-6 md:px-8 md:py-8">
