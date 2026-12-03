@@ -32,6 +32,8 @@ interface ExerciseForm {
   imageUrl: string
   videoUrl: string
   status: ExerciseStatusType
+  weightIncrement: string
+  progressionMinSessions: string
 }
 
 const auth = useAuthStore()
@@ -87,6 +89,8 @@ function emptyForm(): ExerciseForm {
     imageUrl: '',
     videoUrl: '',
     status: ExerciseStatus.Active,
+    weightIncrement: '2.5',
+    progressionMinSessions: '1',
   }
 }
 
@@ -163,6 +167,8 @@ function openEdit(exercise: ExerciseSummary): void {
     imageUrl: exercise.imageUrl ?? '',
     videoUrl: exercise.videoUrl ?? '',
     status: exercise.status,
+    weightIncrement: exercise.weightIncrement,
+    progressionMinSessions: String(exercise.progressionMinSessions),
   }
   showForm.value = true
 }
@@ -182,6 +188,8 @@ async function submitForm(): Promise<void> {
     muscleGroup: form.value.muscleGroup,
     equipment: form.value.equipment,
     status: form.value.status,
+    weightIncrement: Number(form.value.weightIncrement),
+    progressionMinSessions: Number(form.value.progressionMinSessions),
   }
   if (form.value.secondaryMuscleGroup.trim()) {
     payload.secondaryMuscleGroup = form.value.secondaryMuscleGroup.trim()
@@ -559,6 +567,44 @@ function statusClass(status: ExerciseStatusType): string {
                 {{ option.label }}
               </option>
             </select>
+          </div>
+
+          <div>
+            <label class="mb-1.5 block text-sm font-medium text-forge-black" for="ex-increment">
+              Weight increment (kg)
+            </label>
+            <input
+              id="ex-increment"
+              v-model="form.weightIncrement"
+              type="number"
+              min="0.25"
+              max="100"
+              step="0.25"
+              required
+              class="w-full rounded-xl border border-black/10 bg-white px-3.5 py-2.5 text-sm text-forge-black outline-none transition focus:border-forge-teal focus:ring-2 focus:ring-forge-teal/20"
+            />
+            <p class="mt-1 text-xs text-forge-slate">
+              Kenaikan beban yang disarankan saat double progression tercapai.
+            </p>
+          </div>
+
+          <div>
+            <label class="mb-1.5 block text-sm font-medium text-forge-black" for="ex-min-sessions">
+              Minimum sesi progresi
+            </label>
+            <input
+              id="ex-min-sessions"
+              v-model="form.progressionMinSessions"
+              type="number"
+              min="1"
+              max="10"
+              step="1"
+              required
+              class="w-full rounded-xl border border-black/10 bg-white px-3.5 py-2.5 text-sm text-forge-black outline-none transition focus:border-forge-teal focus:ring-2 focus:ring-forge-teal/20"
+            />
+            <p class="mt-1 text-xs text-forge-slate">
+              Jumlah sesi berturut-turut yang harus mencapai batas atas rep sebelum disarankan naik.
+            </p>
           </div>
 
           <div class="sm:col-span-2">

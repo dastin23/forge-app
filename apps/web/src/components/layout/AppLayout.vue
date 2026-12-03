@@ -13,6 +13,7 @@ import {
   LogOut,
   Menu,
   Settings,
+  TrendingUp,
   Users,
   Wallet,
   X,
@@ -58,6 +59,11 @@ const navItems = computed<NavItem[]>(() => {
     label: auth.role === Role.Member ? 'Latihan' : 'Workout Log',
     to: { name: 'workout' },
     icon: Activity,
+  })
+  items.push({
+    label: auth.role === Role.Member ? 'Progress Saya' : 'Progress',
+    to: { name: 'progress' },
+    icon: TrendingUp,
   })
   if (auth.role === Role.Owner || auth.role === Role.Admin) {
     items.push({ label: 'Users', to: { name: 'users' }, icon: Users })

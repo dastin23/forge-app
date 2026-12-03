@@ -220,6 +220,26 @@ Kebijakan sesi & logging:
 - Mulai, selesai, dan substitusi exercise dicatat ke `AuditLog`.
 
 
+## Progressive Overload & Analytics
+
+| Endpoint | Akses | Keterangan |
+|---|---|---|
+| `GET /api/progression/summary?memberId=&weeks=` | Semua terautentikasi | Ringkasan progres, volume mingguan, distribusi muscle group, PR periode, status per exercise |
+| `GET /api/progression/exercises/:exerciseId?memberId=&limit=` | Semua terautentikasi | Detail satu exercise: saran double progression, riwayat, estimasi 1RM, PR |
+
+Kebijakan progresi & analitik:
+- Metode MVP adalah **double progression**: pertahankan beban hingga seluruh working set mencapai batas atas repetisi target, lalu sarankan kenaikan kecil.
+- Konfigurasi progresi bersifat **per exercise**, bukan global: `Exercise.weightIncrement` (default `2.5` kg) dan `Exercise.progressionMinSessions` (default `1` sesi berturut-turut).
+- Target diambil dari snapshot program (`targetSets`, `targetRepsMin`, `targetRepsMax`, RPE, rest) yang tersimpan pada log sesi, sehingga riwayat tidak berubah saat template diedit.
+- Saran kenaikan hanya diberikan jika semua set selesai memenuhi `targetRepsMax` selama `progressionMinSessions` sesi terakhir pada beban teratas yang sama; beban saran = beban teratas + increment exercise.
+- Tanpa beban (bodyweight), saran tidak berisi angka; sistem menyarankan menambah beban/kesulitan.
+- Urutan prioritas status: `review_required` (catatan nyeri/cedera) > `increase_suggested` > `performance_declined` > `pr_achieved` > `reps_progression` > `maintain`.
+- PR dihitung dinamis dari set `completed` (tanpa tabel PR): beban maksimum, estimasi 1RM terbaik (Epley: `weight × (1 + reps / 30)`), volume sesi terbaik, dan rep terbaik pada beban maksimum. Hanya peningkatan ketat yang dianggap PR.
+- Completion rate = sesi `completed` / (`completed` + `abandoned`). Bucket volume mingguan memakai minggu UTC yang dimulai Senin.
+- Member selalu memakai profilnya sendiri dan mengabaikan `memberId`; Trainer dibatasi `assignedTrainerId`; akses member di luar scope mengembalikan `404`.
+- Belum termasuk MVP: body metrics, notifikasi PR, penyimpanan event PR, dan aksi simpan/abaikan saran.
+
+
 ## Menjalankan
 
 ```sh
@@ -241,6 +261,7 @@ Halaman yang tersedia saat ini:
 - `/assignments` — assignment program; Member melihat sebagai “Program Saya” (read-only)
 - `/workout` — riwayat & mulai sesi latihan (Member melihat sebagai “Latihan Saya”)
 - `/workout/:id` — sesi latihan mobile-first: set logging, rest timer, autosave, ringkasan
+- `/progress` — progres & analytics: volume mingguan, distribusi muscle group, saran double progression, PR, tren 1RM (Member melihat “Progress Saya”)
 - `/users` — user management (Owner/Admin)
 - `/forbidden` — 403
 

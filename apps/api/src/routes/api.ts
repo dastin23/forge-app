@@ -10,6 +10,7 @@ import exercisesRouter from '../modules/exercises/exercises.routes'
 import programsRouter from '../modules/programs/programs.routes'
 import assignmentsRouter from '../modules/programs/assignments.routes'
 import sessionsRouter from '../modules/sessions/sessions.routes'
+import progressionRouter from '../modules/progression/progression.routes'
 
 const router = Router()
 
@@ -48,6 +49,7 @@ router.use('/exercises', exercisesRouter)
 router.use('/programs', programsRouter)
 router.use('/assignments', assignmentsRouter)
 router.use('/sessions', sessionsRouter)
+router.use('/progression', progressionRouter)
 
 export default router
 

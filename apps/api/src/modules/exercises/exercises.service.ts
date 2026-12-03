@@ -55,6 +55,8 @@ function toExerciseSummary(exercise: ExerciseWithRelations): ExerciseSummary {
     imageUrl: exercise.imageUrl,
     videoUrl: exercise.videoUrl,
     status: exercise.status.toLowerCase() as ExerciseStatus,
+    weightIncrement: exercise.weightIncrement.toString(),
+    progressionMinSessions: exercise.progressionMinSessions,
     createdBy: exercise.createdBy
       ? { id: exercise.createdBy.id, name: exercise.createdBy.name }
       : null,
@@ -128,6 +130,8 @@ export async function createExercise(
       imageUrl: input.imageUrl ?? null,
       videoUrl: input.videoUrl ?? null,
       status: input.status ? toPrismaStatus(input.status) : PrismaExerciseStatus.ACTIVE,
+      weightIncrement: input.weightIncrement ?? 2.5,
+      progressionMinSessions: input.progressionMinSessions ?? 1,
       createdByUserId: actor.id,
     },
     include: exerciseInclude,
@@ -164,6 +168,10 @@ export async function updateExercise(
   if (input.imageUrl !== undefined) data.imageUrl = input.imageUrl
   if (input.videoUrl !== undefined) data.videoUrl = input.videoUrl
   if (input.status !== undefined) data.status = toPrismaStatus(input.status)
+  if (input.weightIncrement !== undefined) data.weightIncrement = input.weightIncrement
+  if (input.progressionMinSessions !== undefined) {
+    data.progressionMinSessions = input.progressionMinSessions
+  }
 
   const updated = await prisma.exercise.update({
     where: { id: existing.id },
@@ -210,6 +218,8 @@ export async function duplicateExercise(
       imageUrl: source.imageUrl,
       videoUrl: source.videoUrl,
       status: PrismaExerciseStatus.INACTIVE,
+      weightIncrement: source.weightIncrement,
+      progressionMinSessions: source.progressionMinSessions,
       createdByUserId: actor.id,
     },
     include: exerciseInclude,

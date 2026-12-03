@@ -267,6 +267,8 @@ model Exercise {
   imageUrl           String?
   videoUrl           String?
   status             ExerciseStatus     @default(ACTIVE)
+  weightIncrement    Decimal            @default(2.5) @db.Decimal(10, 2)
+  progressionMinSessions Int           @default(1)
   createdByUserId    String?
   deletedAt          DateTime?
   createdAt          DateTime           @default(now())
