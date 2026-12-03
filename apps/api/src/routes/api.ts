@@ -13,6 +13,7 @@ import sessionsRouter from '../modules/sessions/sessions.routes'
 import progressionRouter from '../modules/progression/progression.routes'
 import attendanceRouter from '../modules/attendance/attendance.routes'
 import bodyMetricsRouter from '../modules/body-metrics/body-metrics.routes'
+import notificationsRouter from '../modules/notifications/notifications.routes'
 
 const router = Router()
 
@@ -54,6 +55,7 @@ router.use('/sessions', sessionsRouter)
 router.use('/progression', progressionRouter)
 router.use('/attendance', attendanceRouter)
 router.use('/body-metrics', bodyMetricsRouter)
+router.use('/notifications', notificationsRouter)
 
 export default router
 

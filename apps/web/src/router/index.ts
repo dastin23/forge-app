@@ -93,6 +93,11 @@ const router = createRouter({
           component: () => import('@/views/BodyMetricsView.vue'),
         },
         {
+          path: 'notifications',
+          name: 'notifications',
+          component: () => import('@/views/NotificationCenterView.vue'),
+        },
+        {
           path: 'users',
           name: 'users',
           component: () => import('@/views/UsersView.vue'),
