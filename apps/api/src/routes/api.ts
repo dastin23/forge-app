@@ -11,6 +11,7 @@ import programsRouter from '../modules/programs/programs.routes'
 import assignmentsRouter from '../modules/programs/assignments.routes'
 import sessionsRouter from '../modules/sessions/sessions.routes'
 import progressionRouter from '../modules/progression/progression.routes'
+import attendanceRouter from '../modules/attendance/attendance.routes'
 
 const router = Router()
 
@@ -50,6 +51,7 @@ router.use('/programs', programsRouter)
 router.use('/assignments', assignmentsRouter)
 router.use('/sessions', sessionsRouter)
 router.use('/progression', progressionRouter)
+router.use('/attendance', attendanceRouter)
 
 export default router
 

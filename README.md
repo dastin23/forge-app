@@ -38,6 +38,9 @@ cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env
 ```
 
+Variabel backend opsional:
+- `GYM_TIMEZONE` — zona waktu untuk menentukan tanggal attendance (default `Asia/Jakarta`).
+
 ## Database (Prisma)
 
 Jalankan PostgreSQL lokal dulu (lihat bagian Infrastruktur lokal), lalu:
@@ -136,6 +139,26 @@ Kebijakan pembayaran:
 - Pembayaran berstatus `paid` mengaktifkan membership `pending` secara otomatis.
 - Refund dan perubahan status dicatat ke `AuditLog`; data pembayaran tidak dihapus.
 - Semua operasi tulis member, membership, dan payment meninggalkan jejak audit.
+
+## Attendance
+
+Attendance core mencakup check-in manual, riwayat, check-out opsional, dan laporan harian.
+
+| Endpoint | Akses | Keterangan |
+|---|---|---|
+| `GET /api/attendance` | Owner/Admin/Trainer/Member | List + filter tanggal/status/metode/search; Owner/Admin semua, Trainer member yang ditugaskan, Member miliknya |
+| `POST /api/attendance` | Owner/Admin | Check-in manual member |
+| `GET /api/attendance/:id` | Owner/Admin/Trainer/Member | Detail attendance, ter-scope |
+| `PATCH /api/attendance/:id` | Owner/Admin | Isi/ubah check-out atau catatan |
+
+Kebijakan attendance:
+- Satu member hanya boleh memiliki **satu record attendance per tanggal gym**; duplikat mengembalikan `409`.
+- Check-in hanya untuk member non-`archived` yang memiliki membership `active` dan belum kedaluwarsa; jika tidak, API mengembalikan `400`.
+- Tanggal attendance mengikuti zona waktu gym dari `GYM_TIMEZONE` (default `Asia/Jakarta`) dan disimpan sebagai `DATE`.
+- Check-in manual saat ini memakai metode `MANUAL`; enum `QR` dan `SELF` sudah disiapkan untuk fase berikutnya.
+- Check-out opsional; durasi dihitung dari selisih check-in dan check-out.
+- Ringkasan list berisi `total`, `currentlyIn`, `checkedOut`, `uniqueMembers`, dan `averageDurationMinutes`.
+- Check-in, check-out, dan perubahan catatan dicatat ke `AuditLog`; record tidak dihapus.
 
 ## Exercise Library
 
@@ -262,6 +285,7 @@ Halaman yang tersedia saat ini:
 - `/workout` — riwayat & mulai sesi latihan (Member melihat sebagai “Latihan Saya”)
 - `/workout/:id` — sesi latihan mobile-first: set logging, rest timer, autosave, ringkasan
 - `/progress` — progres & analytics: volume mingguan, distribusi muscle group, saran double progression, PR, tren 1RM (Member melihat “Progress Saya”)
+- `/attendance` — attendance: check-in manual, check-out, riwayat, dan laporan harian (Member melihat “Kehadiran Saya”, read-only)
 - `/users` — user management (Owner/Admin)
 - `/forbidden` — 403
 

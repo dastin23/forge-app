@@ -65,6 +65,11 @@ const navItems = computed<NavItem[]>(() => {
     to: { name: 'progress' },
     icon: TrendingUp,
   })
+  items.push({
+    label: auth.role === Role.Member ? 'Kehadiran Saya' : 'Attendance',
+    to: { name: 'attendance' },
+    icon: CalendarCheck,
+  })
   if (auth.role === Role.Owner || auth.role === Role.Admin) {
     items.push({ label: 'Users', to: { name: 'users' }, icon: Users })
   }
@@ -72,7 +77,6 @@ const navItems = computed<NavItem[]>(() => {
 })
 
 const upcomingItems: Array<{ label: string; icon: Component }> = [
-  { label: 'Attendance', icon: CalendarCheck },
   { label: 'Analytics', icon: BarChart3 },
   { label: 'Settings', icon: Settings },
 ]

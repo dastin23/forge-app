@@ -113,6 +113,14 @@ export const AssignmentStatus = {
 
 export type AssignmentStatus = (typeof AssignmentStatus)[keyof typeof AssignmentStatus]
 
+export const AttendanceMethod = {
+  Manual: 'manual',
+  Qr: 'qr',
+  Self: 'self',
+} as const
+
+export type AttendanceMethod = (typeof AttendanceMethod)[keyof typeof AttendanceMethod]
+
 export const WorkoutSessionStatus = {
   InProgress: 'in_progress',
   Completed: 'completed',
