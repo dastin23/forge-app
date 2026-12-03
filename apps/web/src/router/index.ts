@@ -88,6 +88,11 @@ const router = createRouter({
           component: () => import('@/views/AttendanceView.vue'),
         },
         {
+          path: 'body-metrics',
+          name: 'body-metrics',
+          component: () => import('@/views/BodyMetricsView.vue'),
+        },
+        {
           path: 'users',
           name: 'users',
           component: () => import('@/views/UsersView.vue'),

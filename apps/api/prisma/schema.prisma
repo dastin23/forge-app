@@ -136,6 +136,7 @@ model User {
   trainerAssignments ProgramAssignment[]  @relation("AssignmentTrainer")
   recordedPayments   Payment[]            @relation("PaymentRecorder")
   recordedAttendances Attendance[]        @relation("AttendanceRecorder")
+  recordedBodyMetrics BodyMetric[]        @relation("BodyMetricRecorder")
   auditLogs          AuditLog[]           @relation("AuditActor")
   passwordResetTokens PasswordResetToken[]
 
@@ -184,6 +185,7 @@ model Member {
   assignments     ProgramAssignment[]
   workoutSessions WorkoutSession[]
   attendances     Attendance[]
+  bodyMetrics     BodyMetric[]
 
   @@index([status])
   @@index([assignedTrainerId])
@@ -282,6 +284,31 @@ model Attendance {
   @@index([attendanceDate])
   @@index([checkInAt])
   @@index([memberId, checkInAt])
+  @@index([recordedByUserId])
+}
+
+model BodyMetric {
+  id                String   @id @default(cuid())
+  memberId          String
+  measuredAt        DateTime @db.Date
+  weightKg          Decimal  @db.Decimal(6, 2)
+  heightCm          Decimal  @db.Decimal(5, 2)
+  waistCm           Decimal? @db.Decimal(5, 2)
+  chestCm           Decimal? @db.Decimal(5, 2)
+  armsCm            Decimal? @db.Decimal(5, 2)
+  thighCm           Decimal? @db.Decimal(5, 2)
+  bodyFatPercent    Decimal? @db.Decimal(5, 2)
+  notes             String?
+  recordedByUserId  String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  member     Member @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  recordedBy User?  @relation("BodyMetricRecorder", fields: [recordedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([memberId, measuredAt])
+  @@index([measuredAt])
+  @@index([memberId, measuredAt])
   @@index([recordedByUserId])
 }
 
