@@ -83,6 +83,11 @@ const router = createRouter({
           component: () => import('@/views/ProgressView.vue'),
         },
         {
+          path: 'attendance',
+          name: 'attendance',
+          component: () => import('@/views/AttendanceView.vue'),
+        },
+        {
           path: 'users',
           name: 'users',
           component: () => import('@/views/UsersView.vue'),

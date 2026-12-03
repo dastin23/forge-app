@@ -97,6 +97,12 @@ enum ProgramStatus {
   ARCHIVED
 }
 
+enum AttendanceMethod {
+  MANUAL
+  QR
+  SELF
+}
+
 enum AssignmentStatus {
   ACTIVE
   COMPLETED
@@ -129,6 +135,7 @@ model User {
   createdVersions    WorkoutProgramVersion[] @relation("ProgramVersionCreator")
   trainerAssignments ProgramAssignment[]  @relation("AssignmentTrainer")
   recordedPayments   Payment[]            @relation("PaymentRecorder")
+  recordedAttendances Attendance[]        @relation("AttendanceRecorder")
   auditLogs          AuditLog[]           @relation("AuditActor")
   passwordResetTokens PasswordResetToken[]
 
@@ -176,6 +183,7 @@ model Member {
   payments        Payment[]
   assignments     ProgramAssignment[]
   workoutSessions WorkoutSession[]
+  attendances     Attendance[]
 
   @@index([status])
   @@index([assignedTrainerId])
@@ -252,6 +260,28 @@ model Payment {
   @@index([memberId])
   @@index([status])
   @@index([paidAt])
+  @@index([recordedByUserId])
+}
+
+model Attendance {
+  id               String           @id @default(cuid())
+  memberId         String
+  attendanceDate   DateTime         @db.Date
+  checkInAt        DateTime
+  checkOutAt       DateTime?
+  method           AttendanceMethod @default(MANUAL)
+  recordedByUserId String?
+  notes            String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  member     Member @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  recordedBy User?  @relation("AttendanceRecorder", fields: [recordedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([memberId, attendanceDate])
+  @@index([attendanceDate])
+  @@index([checkInAt])
+  @@index([memberId, checkInAt])
   @@index([recordedByUserId])
 }
 
