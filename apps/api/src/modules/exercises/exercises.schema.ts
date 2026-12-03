@@ -36,6 +36,8 @@ export const createExerciseSchema = z.object({
   imageUrl: optionalUrl,
   videoUrl: optionalUrl,
   status: z.enum(statusValues).optional(),
+  weightIncrement: z.coerce.number().min(0.25).max(100).optional(),
+  progressionMinSessions: z.coerce.number().int().min(1).max(10).optional(),
 })
 
 export const updateExerciseSchema = createExerciseSchema

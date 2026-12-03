@@ -78,6 +78,11 @@ const router = createRouter({
           component: () => import('@/views/WorkoutSessionView.vue'),
         },
         {
+          path: 'progress',
+          name: 'progress',
+          component: () => import('@/views/ProgressView.vue'),
+        },
+        {
           path: 'users',
           name: 'users',
           component: () => import('@/views/UsersView.vue'),

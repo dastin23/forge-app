@@ -36,6 +36,8 @@ export interface ExerciseSummary {
   imageUrl: string | null
   videoUrl: string | null
   status: ExerciseStatus
+  weightIncrement: string
+  progressionMinSessions: number
   createdBy: { id: string; name: string } | null
   createdAt: string
   updatedAt: string
@@ -52,6 +54,8 @@ export interface CreateExerciseInput {
   imageUrl?: string
   videoUrl?: string
   status?: ExerciseStatus
+  weightIncrement?: number
+  progressionMinSessions?: number
 }
 
 export type UpdateExerciseInput = Partial<CreateExerciseInput>
