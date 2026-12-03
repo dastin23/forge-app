@@ -11,6 +11,7 @@ import type {
   DashboardSeriesPoint,
 } from '@forge/shared'
 import { prisma } from '../../lib/prisma'
+import { getGymTimezone } from '../../lib/settings'
 import {
   buildBuckets,
   buildSeries,
@@ -259,6 +260,6 @@ export async function getAnalyticsOverview(
   _actor: AuthUser,
   query: PeriodQuery,
 ): Promise<AnalyticsOverview> {
-  const period = resolvePeriod(query)
+  const period = resolvePeriod(query, await getGymTimezone())
   return buildOverview(period)
 }
