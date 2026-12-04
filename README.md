@@ -342,6 +342,7 @@ Kebijakan sesi & logging:
 - Volume sesi dihitung dari set `completed` (`weight × reps`) dan dirinci per muscle group.
 - Autosave frontend memakai debounce + cache `localStorage` sementara; sinkronisasi offline penuh belum termasuk MVP.
 - Mulai, selesai, dan substitusi exercise dicatat ke `AuditLog`.
+- Rest timer berbasis timestamp di browser: saat hitungan selesai muncul banner + suara (Web Audio) dan notifikasi browser jika diizinkan. Tidak ada push notification saat halaman/browser ditutup; preferensi suara disimpan di `localStorage`.
 
 
 ## Progressive Overload & Analytics
