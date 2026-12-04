@@ -12,6 +12,8 @@ import {
   Save,
   SkipForward,
   Timer,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-vue-next'
 import { WorkoutSessionStatus } from '@forge/shared'
@@ -27,6 +29,16 @@ import type {
 import { api } from '@/services/api'
 import { getApiErrorMessage } from '@/services/errors'
 import { formatDate } from '@/services/format'
+import {
+  isSoundEnabled,
+  notificationPermission,
+  playRestFinishedSound,
+  requestNotificationPermission,
+  setSoundEnabled,
+  showRestFinishedNotification,
+  unlockAudio,
+  vibrateRestFinished,
+} from '@/composables/useRestTimerAlert'
 
 interface SetDraft {
   weight: string
@@ -38,8 +50,8 @@ interface SetDraft {
 
 interface RestState {
   logId: string
-  secondsLeft: number
-  total: number
+  endsAt: number
+  notified: boolean
 }
 
 const route = useRoute()
@@ -63,6 +75,8 @@ const sessionNotes = ref('')
 const sessionNotesSaving = ref(false)
 
 const rest = ref<RestState | null>(null)
+const soundEnabled = ref(isSoundEnabled())
+const browserNotificationPermission = ref(notificationPermission())
 
 const showFinish = ref(false)
 const finishTarget = ref<WorkoutSessionStatusType>(WorkoutSessionStatus.Completed)
@@ -132,6 +146,11 @@ const restExerciseName = computed(() => {
     session.value?.exercises.find((log) => log.id === rest.value?.logId)?.exerciseName ?? ''
   )
 })
+const restSecondsLeft = computed(() => {
+  if (!rest.value) return 0
+  return Math.max(0, Math.ceil((rest.value.endsAt - now.value) / 1000))
+})
+const restFinished = computed(() => rest.value?.notified === true)
 
 function setKey(logId: string, setNumber: number): string {
   return `${logId}:${setNumber}`
@@ -403,17 +422,80 @@ function addSet(log: WorkoutExerciseLogDetail): void {
 
 function startRest(log: WorkoutExerciseLogDetail): void {
   const total = log.restSeconds && log.restSeconds > 0 ? log.restSeconds : 90
-  rest.value = { logId: log.id, secondsLeft: total, total }
+  rest.value = {
+    logId: log.id,
+    endsAt: Date.now() + total * 1000,
+    notified: false,
+  }
+  void unlockAudio()
+  void requestNotificationPermission().then((permission) => {
+    browserNotificationPermission.value = permission
+  })
 }
 
 function adjustRest(delta: number): void {
   if (!rest.value) return
-  rest.value.secondsLeft = Math.max(0, rest.value.secondsLeft + delta)
-  if (rest.value.secondsLeft === 0) rest.value = null
+  const base = Math.max(rest.value.endsAt, Date.now())
+  const nextEndsAt = base + delta * 1000
+  if (nextEndsAt <= Date.now()) {
+    rest.value = null
+    return
+  }
+  rest.value.endsAt = nextEndsAt
+  rest.value.notified = false
+  void unlockAudio()
 }
 
 function skipRest(): void {
   rest.value = null
+}
+
+function continueToNextSet(): void {
+  const logId = rest.value?.logId
+  rest.value = null
+  if (!logId) return
+  const card = document.getElementById(`exercise-${logId}`)
+  card?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+
+  const log = session.value?.exercises.find((item) => item.id === logId)
+  if (!log) return
+  for (let setNumber = 1; setNumber <= rowCount(log); setNumber += 1) {
+    if (!setDrafts[setKey(logId, setNumber)]?.completed) {
+      document
+        .getElementById(`set-${logId}-${setNumber}-reps`)
+        ?.focus({ preventScroll: true })
+      break
+    }
+  }
+}
+
+function toggleSound(): void {
+  soundEnabled.value = !soundEnabled.value
+  setSoundEnabled(soundEnabled.value)
+  if (soundEnabled.value) void unlockAudio()
+}
+
+async function enableBrowserNotifications(): Promise<void> {
+  browserNotificationPermission.value = await requestNotificationPermission()
+}
+
+function triggerRestFinishedAlert(): void {
+  const current = rest.value
+  if (!current || current.notified) return
+  current.notified = true
+  void playRestFinishedSound()
+  vibrateRestFinished()
+  showRestFinishedNotification(restExerciseName.value)
+}
+
+function tick(): void {
+  now.value = Date.now()
+  if (!rest.value || rest.value.notified) return
+  if (rest.value.endsAt - now.value <= 0) triggerRestFinishedAlert()
+}
+
+function handleVisibilityChange(): void {
+  if (document.visibilityState === 'visible') tick()
 }
 
 async function saveSessionNotes(): Promise<void> {
@@ -574,18 +656,16 @@ watch(
 
 onMounted(() => {
   void loadSession()
-  tickTimer = setInterval(() => {
-    now.value = Date.now()
-    if (rest.value) {
-      rest.value.secondsLeft -= 1
-      if (rest.value.secondsLeft <= 0) rest.value = null
-    }
-  }, 1000)
+  tickTimer = setInterval(tick, 1000)
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+  window.addEventListener('focus', tick)
 })
 
 onUnmounted(() => {
   if (tickTimer) clearInterval(tickTimer)
   if (searchTimer) clearTimeout(searchTimer)
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
+  window.removeEventListener('focus', tick)
   for (const timer of Object.values(debounceTimers)) clearTimeout(timer)
 })
 </script>
@@ -745,8 +825,9 @@ onUnmounted(() => {
       <section class="space-y-4">
         <article
           v-for="log in session.exercises"
+          :id="`exercise-${log.id}`"
           :key="log.id"
-          class="rounded-2xl border border-black/5 bg-white p-4 shadow-sm sm:p-5"
+          class="scroll-mt-4 rounded-2xl border border-black/5 bg-white p-4 shadow-sm sm:p-5"
         >
           <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
             <div class="min-w-0">
@@ -803,6 +884,7 @@ onUnmounted(() => {
                 @input="onSetInput(log, n, 'weight', $event)"
               />
               <input
+                :id="`set-${log.id}-${n}-reps`"
                 :value="draftFor(log, n).reps"
                 type="number"
                 inputmode="numeric"
@@ -1028,23 +1110,65 @@ onUnmounted(() => {
     <!-- Rest timer -->
     <div
       v-if="rest"
-      class="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-forge-steel px-4 py-3 text-white shadow-2xl"
+      class="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 px-4 py-3 text-white shadow-2xl transition-colors"
+      :class="restFinished ? 'bg-emerald-600' : 'bg-forge-steel'"
     >
       <div class="mx-auto flex max-w-4xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div class="flex items-center gap-3">
-          <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-white/10">
-            <Timer class="h-6 w-6" />
+        <div class="flex items-start gap-3 sm:items-center">
+          <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/15">
+            <CheckCircle2 v-if="restFinished" class="h-6 w-6" />
+            <Timer v-else class="h-6 w-6" />
           </div>
-          <div>
-            <p class="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/50">
-              Rest timer · {{ restExerciseName }}
+          <div class="min-w-0">
+            <p class="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/60">
+              {{ restFinished ? 'Istirahat selesai' : 'Rest timer' }}
+              <span v-if="restExerciseName"> · {{ restExerciseName }}</span>
             </p>
-            <p class="font-heading text-2xl font-bold tabular-nums">
-              {{ formatClock(rest.secondsLeft) }}
+            <p v-if="restFinished" class="font-heading text-xl font-bold">
+              Saatnya lanjut set berikutnya
+            </p>
+            <p v-else class="font-heading text-2xl font-bold tabular-nums">
+              {{ formatClock(restSecondsLeft) }}
+            </p>
+            <div
+              v-if="browserNotificationPermission === 'default' && !restFinished"
+              class="mt-1 text-[11px] text-white/60"
+            >
+              <button
+                type="button"
+                class="underline underline-offset-2 hover:text-white"
+                @click="enableBrowserNotifications"
+              >
+                Aktifkan notifikasi browser
+              </button>
+              agar tetap tahu saat membuka tab lain.
+            </div>
+            <p
+              v-else-if="browserNotificationPermission === 'denied' && !restFinished"
+              class="mt-1 text-[11px] text-white/60"
+            >
+              Notifikasi browser diblokir; banner dan suara tetap aktif.
+            </p>
+            <p
+              v-else-if="browserNotificationPermission === 'unsupported' && !restFinished"
+              class="mt-1 text-[11px] text-white/60"
+            >
+              Browser tidak mendukung notifikasi; banner dan suara tetap aktif.
             </p>
           </div>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            class="inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 px-3 py-2.5 text-sm font-semibold text-white hover:bg-white/10"
+            :aria-label="soundEnabled ? 'Matikan suara rest timer' : 'Aktifkan suara rest timer'"
+            :title="soundEnabled ? 'Suara aktif' : 'Suara nonaktif'"
+            @click="toggleSound"
+          >
+            <Volume2 v-if="soundEnabled" class="h-4 w-4" />
+            <VolumeX v-else class="h-4 w-4" />
+            <span class="hidden sm:inline">{{ soundEnabled ? 'Suara' : 'Bisu' }}</span>
+          </button>
           <button
             type="button"
             class="inline-flex flex-1 items-center justify-center rounded-xl border border-white/20 px-3 py-2.5 text-sm font-semibold text-white hover:bg-white/10 sm:flex-none"
@@ -1053,6 +1177,16 @@ onUnmounted(() => {
             +15s
           </button>
           <button
+            v-if="restFinished"
+            type="button"
+            class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-emerald-700 hover:bg-white/90 sm:flex-none"
+            @click="continueToNextSet"
+          >
+            <Check class="h-4 w-4" />
+            Lanjut set
+          </button>
+          <button
+            v-else
             type="button"
             class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-forge-teal px-4 py-2.5 text-sm font-semibold text-white hover:bg-forge-teal/90 sm:flex-none"
             @click="skipRest"
